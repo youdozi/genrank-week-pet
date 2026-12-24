@@ -24,6 +24,7 @@ Node 22.9 이상만 있으면 됩니다. 설치할 패키지는 없습니다.
 - 키가 없어도 만들어집니다. 이때는 AI가 부른 정도 없이 돌봄 자료를 확인한 동물만 나오고, 화면에 그렇게 적습니다.
 - 가짜 응답으로 만든 화면은 `node tests/preview.mjs`가 임시 폴더에 만듭니다. 나온 경로를 `node serve.mjs 경로`로 엽니다.
 - 브라우저 검사는 이미 설치된 크롬과 playwright-core를 씁니다. `PLAYWRIGHT=/경로/playwright-core node tests/browser.mjs fast`, 2분짜리는 `slow`.
+- 시연 영상은 `PLAYWRIGHT=/경로/playwright-core node demo/film.mjs`가 공개 주소를 찍어 `.cache/demo/demo.mp4`로 만듭니다. macOS와 Swift가 있어야 합니다.
 
 ## 자동 배포
 
