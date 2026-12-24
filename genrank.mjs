@@ -31,8 +31,9 @@ export function client({ key, fetch = globalThis.fetch, sleep = wait, timeout = 
   };
 }
 
-// 반려동물을 고르는 카테고리만. 농장, 야생, 승마처럼 집에서 키우지 않는 것은 뺀다.
-const isPet = (c) => c.key.startsWith('animals-') && c.questions > 0 && !/farm|wild|horse/.test(c.key) && !/농장|야생|승마/.test(c.name_ko);
+// 반려동물을 고르는 카테고리만. 농장, 야생, 승마와, 동물 아래에 함께 묶인 식물은 뺀다.
+const isPetKey = (c) => c.key.startsWith('animals-') && !/farm|wild|horse|plant/.test(c.key);
+const isPet = (c) => isPetKey(c) && c.questions > 0 && !/농장|야생|승마|식물/.test(c.name_ko);
 
 export async function latestWeek(get) {
   const { runs } = await get('/runs', { weeks: 4 });
@@ -57,17 +58,37 @@ export async function fetchRaw(get, week) {
   return raw;
 }
 
-export const LIFE = /수명|\d+\s*년\s*(이상|정도|가까이|넘게|까지)?(을|를)?\s*(살|산다|삽니다|함께)/;
-export const COST = /비용|\d\s*만\s*원|\d원/;
+/** 답 끝과 중간의 출처 링크를 뺀다. 링크 제목의 "수명", "비용"은 AI가 한 말이 아니다. */
+const said = (text) => text.replace(/\[(?:[^[\]]|\[[^\]]*\])*\]\([^)]*\)/g, '');
+const SPAN = String.raw`(?<!\d)\d{1,2}\s*년?\s*(?:[~∼–-]\s*\d{1,2}\s*)?년(?!\s*(?:연속|전|째|생|동안))`;
+/** 몇 년 사는지 숫자로 적었나. "수명이 짧다"처럼 햇수가 없는 말은 세지 않는다. */
+export const LIFE = new RegExp(`(?:수명|(?:살|삽니다|산다|사는)\\()[^\\n.]{0,20}?${SPAN}|${SPAN}[^\\n.,]{0,6}(?:살|삽|산다|사는)`);
+/** 드는 돈을 금액으로 적었나 */
+export const AMOUNT = /\d\s*[십백천만]*\s*원(?![칙인형점])/;
+/** 금액은 없어도 돈이 든다고 했나 */
+export const COST = /비용|(?:미용|병원|의료|치료|생활|유지|식|사료|수술)비(?![가-힣]*율)|분양가/;
+const counts = (list) => {
+  const n = (re) => list.filter((x) => re.test(said(x.response_text))).length;
+  return { answers: list.length, life: n(LIFE), amount: n(AMOUNT), cost: n(COST) };
+};
 
+/**
+ * 동물마다 이름을 부른 답을, 물음 묶음(topic)마다 햇수와 금액을 적은 답을 센다.
+ * 개와 고양이는 카테고리 전체가 한 묶음, 나머지는 질문 하나가 한 묶음이다.
+ */
 export function summarize(raw) {
-  const animals = {}, others = [];
-  let answers = 0;
-  for (const cat of raw.categories) {
+  const animals = {}, topics = [], others = [], all = [];
+  for (const cat of raw.categories.filter(isPetKey)) {
     const responses = cat.results.filter((r) => r.week_start === raw.week)
       .flatMap((r) => r.responses.filter((x) => x.status === 'ok' && x.week_start === raw.week).map((x) => ({ ...x, q: r.question })));
-    answers += responses.length;
+    all.push(...responses);
     const ranked = cat.week === raw.week ? cat.rankings : [];
+    const whole = Object.values(ANIMALS).some((a) => a.ai.category?.test(cat.key));
+    const group = (x) => (whole ? cat.key : x.q.slug);
+    for (const key of new Set(responses.map(group))) {
+      const list = responses.filter((x) => group(x) === key), { slug, text } = list[0].q;
+      topics.push({ key, ...(whole ? { category: cat.name, questions: new Set(list.map((x) => x.q.slug)).size } : { question: text, slug }), ...counts(list) });
+    }
     const used = new Set();
     for (const [id, { ai }] of Object.entries(ANIMALS)) {
       const hits = ai.category ? (ai.category.test(cat.key) ? ranked.slice(0, 1) : []) : ranked.filter((e) => ai.name.test(e.name));
@@ -76,21 +97,17 @@ export function summarize(raw) {
       ids.forEach((x) => used.add(x));
       const named = responses.filter((x) => x.entities.some((e) => ids.has(e.id)));
       if (!named.length) continue;
-      const top = {};
-      for (const x of named) top[x.q.slug] = { slug: x.q.slug, text: x.q.text, n: (top[x.q.slug]?.n ?? 0) + 1 };
-      const { slug, text } = Object.values(top).sort((a, b) => b.n - a.n)[0];
+      const times = Map.groupBy(named, (x) => x.q.slug);
+      const [slug, most] = [...times].sort((a, b) => b[1].length - a[1].length)[0];
+      const topic = group(most[0]);
       animals[id] = {
-        label: hits[0].name, rank: hits[0].rank, category: { key: cat.key, name: cat.name }, question: { slug, text },
-        models: new Set(named.map((x) => x.model_id)).size, modelsAsked: new Set(responses.map((x) => x.model_id)).size,
-        answers: named.length, answersAsked: responses.length,
-        life: named.filter((x) => LIFE.test(x.response_text)).length, cost: named.filter((x) => COST.test(x.response_text)).length,
+        label: hits[0].name, topic, answers: named.filter((x) => group(x) === topic).length,
+        category: { key: cat.key, name: cat.name }, question: { slug, text: most[0].q.text },
       };
     }
-    if (!Object.values(ANIMALS).some((a) => a.ai.category?.test(cat.key))) {
-      others.push(...ranked.filter((e) => !used.has(e.id)).slice(0, 5).map((e) => e.name));
-    }
+    if (!whole) others.push(...ranked.filter((e) => !used.has(e.id)).slice(0, 5).map((e) => e.name));
   }
-  return { week: raw.week, answers, animals, others: others.slice(0, 6), categories: raw.categories.map(({ key, name }) => ({ key, name })) };
+  return { week: raw.week, total: counts(all), topics, animals, others: others.slice(0, 6) };
 }
 
 const readJson = async (file) => { try { return JSON.parse(await readFile(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };
@@ -102,14 +119,17 @@ export async function loadWeek({ key, file, cacheDir, log = console.log, ...net 
   try {
     const get = client({ key, ...net });
     const week = await latestWeek(get);
-    if (saved?.week === week) { log(`${week} 주 자료가 이미 있어 다시 읽지 않습니다`); return { data: saved, problem: null }; }
-    const raw = await fetchRaw(get, week);
+    const cache = `${cacheDir}/${week}.json`;
+    let raw = await readJson(cache); // 받아 둔 응답이 있으면 다시 받지 않고 세기만 한다
+    if (raw || saved?.week === week) log(`${week} 주 자료가 이미 있어 다시 읽지 않습니다`);
+    if (!raw && saved?.week === week) return { data: saved, problem: null };
+    raw ??= await fetchRaw(get, week);
     log(`읽은 카테고리: ${raw.categories.map((c) => `${c.name}(${c.key}) 질문 ${c.results.length}개`).join(', ') || '없음'}`);
-    await mkdir(cacheDir, { recursive: true });
-    await writeFile(`${cacheDir}/${week}.json`, JSON.stringify(raw));
     const data = summarize(raw);
-    // 빈 결과로 지난주 자료를 덮어쓰지 않는다
+    // 빈 결과는 저장하지 않는다. 지난주 자료도 덮어쓰지 않는다
     if (!Object.keys(data.animals).length) return { data: saved, problem: 'empty' };
+    await mkdir(cacheDir, { recursive: true });
+    await writeFile(cache, JSON.stringify(raw));
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, JSON.stringify(data, null, 1) + '\n');
     return { data, problem: null };

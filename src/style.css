@@ -35,6 +35,8 @@ main { max-width: 1060px; margin: 0 auto; padding: 16px 16px 56px; }
 .buttons button { min-width: 74px; padding: 0; border: 0; background: none; color: #fff; font-weight: 700; }
 .buttons i { display: block; width: 54px; height: 54px; margin: 0 auto 5px; border-radius: 50%; background: #fff3c4; box-shadow: 0 6px 0 #7a1c0e; }
 .buttons button:active i { transform: translateY(4px); box-shadow: 0 2px 0 #7a1c0e; }
+[data-due] [data-press="do"] i { background: var(--card); animation: due 1s steps(2) infinite; }
+@keyframes due { 50% { box-shadow: 0 6px 0 #7a1c0e, 0 0 0 5px #fff3c4; } }
 .buttons button:focus-visible { outline-color: #fff; }
 
 .extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 18px 0 0; }
@@ -50,6 +52,9 @@ main { max-width: 1060px; margin: 0 auto; padding: 16px 16px 56px; }
 .picks span { text-align: right; font-size: .88rem; line-height: 1.35; }
 .picks [aria-pressed="true"] { background: var(--ink); color: #fff; }
 .picks [aria-pressed="true"] path { fill: #fff; }
+.said small { display: block; font-size: .84rem; }
+.missing { margin-top: 14px; padding: 12px 14px; border: 1px solid #b9b9ae; font-size: .92rem; }
+.card-top .small { margin-top: 4px; }
 .credit, .small { margin-top: 10px; font-size: .84rem; line-height: 1.55; }
 
 /* 포장 뒷면 */
@@ -61,6 +66,7 @@ main { max-width: 1060px; margin: 0 auto; padding: 16px 16px 56px; }
 table { width: 100%; margin-top: 14px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 6px 8px 0; border-bottom: 1px solid #b9b9ae; text-align: left; vertical-align: top; font-size: .95rem; }
 thead th { border-bottom: 2px solid var(--ink); font-size: .84rem; }
+.finding td:not(:last-child), td span { white-space: nowrap; }
 .care th { width: 6.2em; } .src { list-style: none; margin-top: 3px; font-size: .82rem; }
 .how dl { display: grid; grid-template-columns: 4.4em 1fr; gap: 4px 10px; } .how dt { font-weight: 700; } .how dl + p { margin-top: 12px; }
 .links { list-style: none; } .links li { padding: 5px 0; } .links a { font-weight: 700; }
@@ -78,4 +84,4 @@ select { min-height: 40px; margin-left: 6px; padding: 4px 8px; border: 2px solid
   .toy { width: 400px; }
   body:not([data-phase=pick]) .toy { position: sticky; top: 16px; } .paper { margin: 26px 0 0; padding: 34px 38px 40px; }
 }
-@media (prefers-reduced-motion: reduce) { .buttons button:active i { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .buttons button:active i { transform: none; } [data-due] [data-press="do"] i { animation: none; box-shadow: 0 6px 0 #7a1c0e, 0 0 0 5px #fff3c4; } }

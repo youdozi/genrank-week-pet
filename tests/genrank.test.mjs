@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { COST, LIFE, client, loadWeek } from '../genrank.mjs';
+import { AMOUNT, COST, LIFE, client, loadWeek } from '../genrank.mjs';
 import { build, choices } from '../build.mjs';
 import { ANIMALS } from '../src/animals.js';
 import { KEY, WEEK, fakeFetch, reply } from './fixture.mjs';
@@ -16,16 +16,22 @@ test('끝난 최신 주를 읽어 요약하고, 같은 주면 다시 읽지 않�
   const dir = await temp(t), { fetch, calls } = fakeFetch();
   const { data, problem } = await load(dir, fetch);
   assert.equal(problem, null); assert.equal(data.week, WEEK);
-  assert.deepEqual(data.categories.map((c) => c.key), ['animals-dogs', 'animals-cats', 'animals-pets']);
-  // 두 질문 × 6곳에서 빈 답 1개를 뺀 11편. 첫 이름은 모든 답, 둘째 이름(구피)은 첫 모델을 뺀 답
-  assert.deepEqual([data.animals.hamster.answers, data.animals.hamster.answersAsked, data.animals.hamster.models, data.animals.hamster.life, data.animals.hamster.cost], [11, 11, 6, 2, 2]);
-  assert.deepEqual([data.animals.guppy.answers, data.animals.guppy.models, data.animals.guppy.life], [9, 5, 0]);
-  assert.equal(data.animals.dog.label, '가상견종');
-  assert.deepEqual(data.others, ['코카틸']);
+  // 식물, 농장, 야생은 읽지 않는다
+  assert.deepEqual([...new Set(calls.map((c) => c.url.match(/categories\/([\w-]+)/)?.[1]).filter(Boolean))], ['animals-dogs', 'animals-cats', 'animals-pets']);
+  // 강아지는 두 질문을 한 묶음으로(빈 답 1개 빼고 11편), 나머지는 질문마다 센다. 출처 제목의 글은 세지 않는다
+  assert.deepEqual(data.topics.map((t) => [t.key, t.answers, t.life, t.amount, t.cost]), [['animals-dogs', 11, 2, 2, 4], ['animals-cats', 6, 1, 1, 2], ['animals-pets-q1', 6, 1, 1, 2], ['animals-pets-q2', 6, 1, 1, 2]]);
+  assert.deepEqual(data.total, { answers: 29, life: 5, amount: 5, cost: 10 });
+  assert.equal(data.animals.dog.label, '가상견종'); assert.equal(data.animals.dog.answers, 11);
+  assert.equal(data.animals.cockatiel.answers, 6); // 두 이름으로 나와도 답 하나는 한 번
+  assert.equal(data.animals.gecko.answers, 4); assert.equal(data.animals.guppy.topic, 'animals-pets-q1');
+  assert.deepEqual(data.others, ['베타피쉬']);
   assert.ok(calls.every((c) => c.init.headers.Authorization === `Bearer ${KEY}` && !c.url.includes(KEY) && c.url.includes('language=ko')));
   const before = calls.length;
   await load(dir, fetch);
   assert.equal(calls.length, before + 1); // /runs만
+  await rm(join(dir, 'data'), { recursive: true });
+  const again = calls.length; assert.deepEqual((await load(dir, fetch)).data, data);
+  assert.equal(calls.length, again + 1); // 요약이 없어도 받아 둔 원본으로 다시 센다
   const next = fakeFetch({ week: '2026-12-27' });
   assert.equal((await load(dir, next.fetch)).data.week, '2026-12-27');
 });
@@ -52,11 +58,13 @@ test('느린 응답은 끊고, 429는 기다렸다가 다시 읽는다', async (
   assert.deepEqual(await get('/runs'), { ok: 1 }); assert.deepEqual(slept, [23000]);
 });
 
-test('답 글에서 수명과 돈 이야기를 가려낸다', () => {
-  for (const x of ['평균 수명이 깁니다', '2~3년 정도 살아요', '10년 이상 삽니다', '15년을 함께']) assert.match(x, LIFE);
-  for (const x of ['3년 전에 나온', '2026년 인기 동물', '10년 보증']) assert.doesNotMatch(x, LIFE);
-  for (const x of ['초기 비용이', '5만 원', '30,000원']) assert.match(x, COST);
-  for (const x of ['동물원', '공원 산책']) assert.doesNotMatch(x, COST);
+test('답 글에서 햇수, 금액, 돈 이야기를 가려낸다', () => {
+  for (const x of ['수명은 보통 5~10년 정도', '수명: 약 15~20년 이상', '15~20년 정도 사는 편', '수명이 길어 50년 이상 살기도', '오래 삽니다(10년~20년 이상)', '10년 이상 삽니다']) assert.match(x, LIFE);
+  for (const x of ['수명이 짧은 편', '3년 전에 나온', '2026년 인기 동물', '2년 연속 1위', '10년 보증', '2025년 조사에서 함께 사는']) assert.doesNotMatch(x, LIFE);
+  for (const x of ['5만 원', '30,000원', '월 10만원']) assert.match(x, AMOUNT);
+  for (const x of ['3가지 원칙', '1수조 원칙', '동물원']) assert.doesNotMatch(x, AMOUNT);
+  for (const x of ['초기 비용이', '미용비가 높음', '예상치 못한 병원비']) assert.match(x, COST);
+  for (const x of ['나비 모양', '치즈태비', '준비']) assert.doesNotMatch(x, COST);
 });
 
 const files = async (dir) => (await readdir(dir, { recursive: true, withFileTypes: true })).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name));
@@ -74,9 +82,9 @@ test('결과물: 키가 없고, 페이지마다 제목, 설명, 그림, 출처�
     assert.match(html, /<meta name="description" content=".{40,}">/);
     assert.match(html, /og:image" content="https:\/\/example\.test\/og\/\w+\.png"/);
     assert.match(html, /출처: <a href="https:\/\/www\.genrank\.com/); assert.match(html, /2026년 12월 20일 주 측정/);
-    assert.match(html, /genrank\.com\/ko-kr\/c\/animals-/); assert.ok(!/noindex/.test(html));
+    assert.match(html, /genrank\.com\/ko-kr\/[cq]\/animals-/); assert.ok(!/noindex/.test(html));
   }
-  assert.equal(titles.size, 8);
+  assert.equal(titles.size, 9);
 });
 
 test('자료가 없을 때: 순위처럼 보이는 숫자 없이 까닭을 적는다', async (t) => {
@@ -84,9 +92,9 @@ test('자료가 없을 때: 순위처럼 보이는 숫자 없이 까닭을 적�
   for (const problem of ['nokey', 'error', 'empty']) {
     await build({ out, data: null, problem, site });
     const html = await readFile(join(out, 'index.html'), 'utf8');
-    assert.ok(!/곳 중|genrank\.com\/ko-kr\/c\//.test(html)); assert.match(html, /class="notice">[^<]*(않았습니다|못했습니다)/);
+    assert.ok(!/편 중|genrank\.com\/ko-kr\/c\//.test(html)); assert.match(html, /class="notice">[^<]*(않았습니다|못했습니다)/);
   }
-  assert.equal(choices(null).length, 7);
+  assert.equal(choices(null).length, 8);
 });
 
 test('API가 준 글자는 태그가 되지 않는다', async (t) => {

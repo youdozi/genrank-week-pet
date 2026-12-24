@@ -1,4 +1,4 @@
-import { ANIMALS } from './animals.js';
+import { ANIMALS, FIELDS } from './animals.js';
 import { PETS, ICONS, PROPS, dots } from './sprites.js';
 import { HOUR, TASKS, act, clock, isNight, minuteOfDay, newSave, parseSave, quickElapsed, state } from './game.js';
 
@@ -68,6 +68,27 @@ function draw(art, x, y, { asleep = false, invert = false } = {}) {
   ctx.fillStyle = invert ? '#a9b795' : '#1d2a1b';
   for (const [dx, dy] of dots(art, asleep)) ctx.fillRect((x + dx) * DOT, (y + dy) * DOT, DOT - 1, DOT - 1);
 }
+// 동물마다 다른 몸짓. n은 0.25초마다 1씩 는다. 돌려주는 값은 [옆으로, 위아래로] 몇 점
+const sway = (n, m) => m - Math.abs((n % (2 * m)) - m);
+const bird = (n, busy) => (busy === 'play' ? [sway(n, 10) * 2 - 10, -5 - (n % 2) * 2] : [sway(n >> 1, 5) - 2, n % 10 === 0 ? -1 : 0]);
+const MOVES = {
+  dog: (n, busy) => (busy === 'play' ? [sway(n, 8) * 2 - 8, -(n % 2)] : [0, (n >> 1) % 2]),
+  cat: (n, busy) => (busy === 'play' && n % 8 > 3 ? [8, n % 8 === 4 ? -4 : 0] : [0, 0]),
+  rabbit: (n, busy) => (busy === 'play' ? [sway(n, 10) * 2 - 10, n % 2 ? -4 : 0] : [0, n % 12 === 0 ? -3 : 0]),
+  hamster: (n, busy) => (busy === 'play' ? [10 + (n % 2), 0] : [sway(n >> 1, 5) - 2, 0]),
+  budgie: bird, cockatiel: bird,
+  guppy: (n, busy) => [Math.round(Math.sin(n / (busy ? 3 : 8)) * 9), Math.round(Math.sin(n / 5) * 2) - 1],
+  gecko: (n, busy) => (busy === 'feed' && n % 8 > 5 ? [-5, 0] : [0, 0]),
+};
+function scenery(id, n) {
+  const dot = (x, y, w = 1) => ctx.fillRect(x * DOT, y * DOT, w * DOT - 1, DOT - 1);
+  ctx.fillStyle = '#1d2a1b';
+  if (id === 'guppy') { // 물결과 거품
+    for (let x = 0; x < COLS; x += 4) dot(x, 14 + ((x / 4 + (n >> 2)) % 2), 3);
+    for (let i = 0; i < 3; i++) dot(66 + (i % 2), 44 - ((n + i * 9) % 28));
+  }
+  if (id === 'budgie' || id === 'cockatiel') dot(20, 45, 32); // 횃대
+}
 function paint(view, t) {
   ctx.fillStyle = '#a9b795'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   const frame = still.matches ? 0 : Math.floor(performance.now() / 500) % 2;
@@ -86,12 +107,16 @@ function paint(view, t) {
   if (st.phase === 'foster') { draw(ICONS.check, 31, 26); return; }
   const night = isNight(t, s.tz), asleep = st.phase === 'live' && (animal.nocturnal ? !night && minuteOfDay(t, s.tz) < 17 * 60 : night);
   const busy = reaction && performance.now() < reaction.until ? reaction.task : null;
-  draw(PETS[s.animal], 24, (busy === 'play' && frame ? 23 : 25) + (asleep || s.animal === 'gecko' ? 0 : frame), { asleep });
-  const due = (task) => st.due.some((d) => d.task === task);
-  if (busy === 'feed') draw(PROPS.full, 6, 40); else if (due('feed')) draw(PROPS.bowl, 6, 40);
+  const n = still.matches ? 0 : Math.floor(performance.now() / 250), [dx, dy] = asleep ? [0, 0] : (MOVES[s.animal] ?? MOVES.dog)(n, busy);
+  const due = (task) => st.due.some((d) => d.task === task), fish = s.animal === 'guppy';
+  scenery(s.animal, n);
+  draw(PETS[s.animal], 24 + dx, 25 + dy, { asleep: asleep || (n % 24 === 23 && !still.matches) });
+  const food = PROPS[{ gecko: 'bug', rabbit: 'hay', guppy: 'flakes' }[s.animal] ?? (busy === 'feed' ? 'full' : 'bowl')];
+  if (busy === 'feed') draw(food, 7, fish ? 19 + (n % 6) : 40); else if (due('feed')) draw(food, 7, fish ? 17 : 40);
   if (due('clean')) { draw(PROPS.mess, 53, 40); draw(PROPS.mess, 62, 37); }
-  if (busy === 'play') draw(PROPS.ball, 58, frame ? 28 : 38);
-  if (busy === 'clean' || busy === 'check') { draw(PROPS.spark, 55, 18 + frame); draw(PROPS.spark, 11, 22 - frame); }
+  if (busy === 'play' && s.animal === 'hamster') draw(PROPS.wheel, 58, 34);
+  if (busy === 'play' && ['dog', 'cat'].includes(s.animal)) draw(PROPS.ball, 60, n % 4 < 2 ? 28 : 38);
+  if (busy === 'clean' || busy === 'check') { draw(PROPS.spark, 57, 17 + frame); draw(PROPS.spark, 9, 21 - frame); }
   if (asleep) { draw(PROPS.zed, 53, 20 - frame); draw(PROPS.zed, 60, 15 + frame); }
 }
 
@@ -103,9 +128,13 @@ function statusText(view, t) {
   if (st.phase === 'foster') return '임시 보호자에게 갔어요. 거기서 잘 지내요';
   if (performance.now() < messageUntil) return message;
   if (!quick && view.frozen) return '시계가 뒤로 가서, 시간이 맞을 때까지 기다려요';
-  if (st.due.length) return `지금 할 일: ${[...new Set(st.due.map((d) => animal.does[d.task]))].join(', ')}`;
+  if (st.due.length) return `지금 할 일: ${[...new Set(st.due.map((d) => animal.does[d.task]))].join(', ')}${st.kept.length < 2 ? '. 하기를 누르세요' : ''}`;
   const next = st.list.find((x) => x.status === 'later');
   if (isNight(t, s.tz)) return animal.nocturnal ? '밤에 혼자 놀아요. 깨어 있지 않아도 돼요' : '자고 있어요. 아침 7시까지 부르지 않아요';
+  if (quick) { // 빨리 보기에서는 기다리는 동안 날마다 다른 돌봄 자료를 읽어 준다
+    const facts = FIELDS.filter(([k]) => animal[k]?.text), [k, name] = facts[(st.day - 1) % facts.length];
+    return `${name}: ${animal[k].text.split('. ')[0]}`;
+  }
   return next ? `다음: ${timeText(next.from, s.tz)} ${animal.does[next.task]}` : '남은 돌봄이 없어요';
 }
 function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
@@ -134,6 +163,7 @@ function tick() {
   }
   paint(view, t);
   document.body.dataset.phase = view?.st.phase ?? 'pick';
+  document.body.toggleAttribute('data-due', !!view?.st.due.length && view.st.phase === 'live');
   setText($('when'), view ? `${view.st.day}일째 ${view.st.phase === 'live' ? timeText(t, s.tz) : ''}` : '누구를 깨울까요?');
   setText($('mode'), quick ? `빨리 보기 ${Math.max(0, Math.ceil(120 - quick.sec))}초` : '');
   setText($('status'), statusText(view, t));
@@ -161,22 +191,28 @@ function start(fast) {
 }
 function press(which) {
   const s = current();
-  if (!s) { which === 'do' ? start(false) : step(which === 'pick' ? 1 : -1); beep(660); return tick(); }
+  if (!s) {
+    if (which !== 'do') step(which === 'pick' ? 1 : -1);
+    else if (canStore && (save = read())) refreshControls(); // 다른 창에서 이미 깨웠으면 그 기록을 잇는다
+    else start(false);
+    beep(660); return tick();
+  }
   if (!quick) { const other = canStore ? read() : null; if (other) save = other; else if (canStore) { save = null; refreshControls(); return tick(); } } // 다른 창에서 한 일을 먼저 읽는다
   const active = current(), animal = ANIMALS[active.animal], t = now(), st = state(active, animal.rules, t);
   if (st.phase !== 'live') { if (which === 'do') $('report').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); return tick(); }
   if (which === 'pick') { cursor = (cursor + 1) % 4; messageUntil = 0; beep(660); }
   if (which === 'stop') { messageUntil = 0; reaction = null; cursor = Math.max(0, TASKS.indexOf(st.due[0]?.task)); beep(440); }
   if (which === 'do') {
-    const task = TASKS[cursor], night = isNight(t, active.tz);
+    const task = TASKS[cursor], night = isNight(t, active.tz), lines = animal.did[task];
+    const line = lines[(st.day - 1 + (minuteOfDay(t, active.tz) > 15 * 60)) % lines.length]; // 날마다, 아침저녁으로 다른 말
     if (night) say(animal.nocturnal ? '오늘 할 일은 끝났어요. 저녁 5시에 만나요' : '쉿, 자고 있어요. 아침 7시에 만나요');
-    else if (act(active, animal.rules, task, t)) { say(`${animal.does[task]}, 했어요`); reaction = { task, until: performance.now() + 2200 }; beep(784, 988, 1319); }
+    else if (act(active, animal.rules, task, t)) { say(line); reaction = { task, until: performance.now() + 2200 }; beep(784, 988, 1319); }
     else {
       const next = state(active, animal.rules, t).list.find((x) => x.task === task && x.status === 'later');
       const fact = animal[task]?.text;
       say(next ? `지금은 괜찮아요. 다음은 ${dayOf(next.from, active.tz)} ${timeText(next.from, active.tz)}`
-        : task === 'check' ? (animal.temp.text ? `잘 있어요. 알맞은 온도: ${animal.temp.text}` : '밥을 남기거나 기운이 없으면 병원에 물어보세요')
-        : fact ? '이번 주에 할 일은 다 했어요' : '좋아해요. 며칠마다 할지는 자료를 못 찾아 세지 않아요', 4200);
+        : animal.rules.some((x) => x.task === task) ? '이번 주에 할 일은 다 했어요'
+        : fact ? `${line}. ${fact.split('. ')[0]}` : line, 4200);
       reaction = { task, until: performance.now() + 1800 }; beep(523);
     }
     if (!quick) { save.seen = t; write(); }
@@ -210,7 +246,7 @@ function questions(st, animal) {
   return [
     worst[1] ? `이번 주에 가장 많이 빠뜨린 일은 ‘${animal.does[worst[0]]}’입니다. 이 일은 누가 맡으면 될까요?` : '이번 주처럼 매일 하려면 누가 어떤 일을 맡을까요?',
     animal.ask,
-    animal.years ? `${animal.name}와 ${years(animal.years)}년을 삽니다. 가족이 집을 비우는 명절과 여행에는 누가 돌볼까요?` : '가족이 집을 비우는 명절과 여행에는 누가 돌볼까요?',
+    animal.years ? `${animal.name}는 ${animal.upto ? '길면' : '약'} ${years(animal.upto ? [animal.years[1], animal.years[1]] : animal.years)}년을 삽니다. 가족이 집을 비우는 명절과 여행에는 누가 돌볼까요?` : '가족이 집을 비우는 명절과 여행에는 누가 돌볼까요?',
   ];
 }
 function report({ s, st, animal }) {
@@ -223,18 +259,21 @@ function report({ s, st, animal }) {
   $('report-end').textContent = st.phase === 'foster'
     ? `${st.day}일째에 임시 보호자에게 갔어요. 이틀 동안 돌볼 사람이 없었기 때문이고, 동물은 잘 지냅니다. 지금 집에 돌볼 시간이 있는지 알게 된 것도 이번 주의 답입니다.`
     : `7일을 채웠습니다. 돌봄 ${total}번 가운데 ${st.kept.length}번을 지켰습니다.`;
-  const rowsFor = TASKS.map((task) => {
+  const counted = TASKS.filter((task) => animal.rules.some((x) => x.task === task));
+  const rest = TASKS.filter((task) => !counted.includes(task)).map((task) => animal.does[task]);
+  $('report-uncounted').textContent = rest.length ? `세지 않은 일: ${rest.join(', ')}. 얼마나 자주 해야 하는지 정한 자료를 찾지 못했습니다.` : '';
+  document.querySelectorAll('[data-said]').forEach((x) => { x.hidden = x.dataset.said !== s.animal; });
+  const rowsFor = counted.map((task) => {
     const all = st.list.filter((x) => x.task === task), kept = all.filter((x) => x.status === 'kept').length, missed = all.filter((x) => x.status === 'missed').length;
     const tr = el('tr', '');
-    tr.append(el('th', animal.does[task], { scope: 'row' }));
-    if (all.length) tr.append(el('td', `${kept}번`), el('td', `${missed}번`)); else tr.append(el('td', '주기 자료를 못 찾아 세지 않음', { colSpan: 2 }));
+    tr.append(el('th', animal.does[task], { scope: 'row' }), el('td', `${kept}번`), el('td', `${missed}번`));
     return tr;
   });
   $('report-rows').replaceChildren(...rowsFor);
   const age = () => {
     const a = Number($('age').value);
     $('report-years').textContent = animal.years
-      ? `평균 수명까지 약 ${years(animal.years)}년 남았습니다. 지금 ${a}살인 아이는 그때 ${years(animal.years.map(Math.round), a)}살이 됩니다.`
+      ? `평균 수명까지 ${animal.upto ? `길면 ${animal.years[1]}` : `약 ${years(animal.years)}`}년 남았습니다. 지금 ${a}살인 아이는 그때 ${years(animal.years.map(Math.round), a)}살이 됩니다.`
       : `${animal.name}의 수명은 믿을 자료를 찾지 못했습니다. 데려오기 전에 수의사에게 물어보세요.`;
   };
   $('age').onchange = age; age();
@@ -246,6 +285,7 @@ function report({ s, st, animal }) {
   $('share').onclick = () => share(s, st, animal);
   $('share-note').textContent = '';
   $('report').hidden = false;
+  if (quick) $('report').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
   beep(523, 784, 1047);
 }
 async function share(s, st, animal) {

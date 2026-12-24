@@ -14,7 +14,7 @@ test('창을 닫은 동안 지나간 돌봄은 빠뜨림, 지금 할 수 있는 
   const s = fresh();
   assert.equal(act(s, cat, 'feed', at(0, 8)), true);
   const st = state(s, cat, at(1, 13)); // 다음 날 오후 1시에 다시 엶
-  assert.deepEqual(st.missed.map((x) => [x.task, x.from]), [['clean', at(0, 8)], ['feed', at(0, 17)], ['feed', at(1, 7)]]);
+  assert.deepEqual(st.missed.map((x) => [x.task, x.from]), [['clean', at(0, 12)], ['feed', at(0, 17)], ['play', at(0, 17)], ['feed', at(1, 7)]]);
   assert.deepEqual(st.due.map((x) => x.task), ['clean']);
   assert.equal(st.kept.length, 1);
 });
@@ -89,7 +89,7 @@ test('시계를 뒤로 돌려도 시간이 되돌아가지 않고 낮밤은 실�
 
 test('여행으로 시간대가 바뀌어도 일정은 그대로다', () => {
   const s = JSON.parse(JSON.stringify(fresh()));
-  assert.equal(slots(cat, s.start, s.tz).find((x) => x.from > s.start).from, at(0, 17));
+  assert.equal(slots(cat, s.start, s.tz).find((x) => x.from > s.start).from, at(0, 12));
 });
 
 test('할 때가 아니면 지킨 것으로 세지 않고, 연타해도 기록이 늘지 않는다', () => {

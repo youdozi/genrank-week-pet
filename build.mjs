@@ -73,39 +73,45 @@ const PROBLEM = {
 export function choices(data) {
   const ids = Object.keys(ANIMALS);
   if (!data) return ids.sort((a, b) => ANIMALS[a].name.localeCompare(ANIMALS[b].name, 'ko'));
-  return ids.filter((id) => data.animals[id]).sort((a, b) => data.animals[b].models - data.animals[a].models || data.animals[b].answers - data.animals[a].answers);
+  return ids.filter((id) => data.animals[id]).sort((a, b) => data.animals[b].answers - data.animals[a].answers);
 }
+const topicOf = (data, id) => data.topics.find((t) => t.key === data.animals[id].topic);
+const topicUrl = (t) => (t.category ? `${GR}/c/${t.key}` : `${GR}/q/${t.slug}`);
+const lifeShort = ({ years: y, upto }) => (!y ? '확인 못 함' : upto ? `${y[1]}년까지` : y[0] === y[1] ? `약 ${y[0]}년` : `${y[0]}~${y[1]}년`);
 const credit = (data, links) => `<p class="credit">출처: ${link('https://www.genrank.com/ko-kr', 'GenRank.com')}, ${weekText(data.week)} 측정. ${links}</p>`;
-const calledAs = (id, a) => (a.label === ANIMALS[id].name || !ANIMALS[id].ai.category ? '' : `${a.label} `);
+const calledAs = (id, a) => (ANIMALS[id].ai.category ? `${a.label}, ` : '');
 
 function finding(data) {
-  const list = Object.values(data.animals), sum = (k) => list.reduce((n, a) => n + a[k], 0);
-  const cats = [...new Map(list.map((a) => [a.category.key, a.category])).values()];
-  return `<section class="finding" aria-labelledby="finding">
-<h2 id="finding">AI가 이 동물을 추천할 때 몇 년을 사는지도 말했을까요?</h2>
-<p class="big">이 동물들을 부른 답 ${sum('answers')}번 가운데 수명을 말한 답은 <strong>${sum('life')}번</strong>, 돈 이야기를 한 답은 <strong>${sum('cost')}번</strong>입니다.</p>
-<table><thead><tr><th scope="col">동물</th><th scope="col">부른 답</th><th scope="col">수명을 말함</th><th scope="col">실제 수명</th></tr></thead><tbody>
-${choices(data).map((id) => { const a = data.animals[id], y = ANIMALS[id].years; return `<tr><th scope="row">${link(`${id}/`, ANIMALS[id].name)}</th><td>${a.answers}</td><td>${a.life}</td><td>${y ? (y[0] === y[1] ? `약 ${y[0]}년` : `${y[0]}~${y[1]}년`) : '확인 못 함'}</td></tr>`; }).join('\n')}
+  const { total, topics } = data, silent = topics.filter((t) => t.category && !t.life);
+  const real = (t) => choices(data).filter((id) => data.animals[id].topic === t.key).map((id) => `${ANIMALS[id].name} <span>${lifeShort(ANIMALS[id])}</span>`).join('<br>');
+  return `<section class="finding" id="finding" aria-labelledby="finding-title">
+<h2 id="finding-title">AI는 이 동물이 몇 년을 사는지 말해 줬을까요?</h2>
+<p class="big">반려동물을 추천한 답 ${total.answers}편 가운데 몇 년을 사는지 적은 답은 <strong>${total.life}편</strong>, 얼마가 드는지 금액을 적은 답은 <strong>${total.amount}편</strong>입니다.${silent.length ? ` ${silent.map((t) => esc(t.category)).join('와 ')} 답 ${silent.reduce((n, t) => n + t.answers, 0)}편에는 햇수가 한 번도 없었습니다.` : ''}</p>
+<table><thead><tr><th scope="col">AI에게 한 질문</th><th scope="col">답</th><th scope="col">햇수를 적음</th><th scope="col">금액을 적음</th><th scope="col">실제 수명</th></tr></thead><tbody>
+${topics.map((t) => `<tr><th scope="row">${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}</th><td>${t.answers}</td><td>${t.life}</td><td>${t.amount}</td><td>${real(t) || '확인 못 함'}</td></tr>`).join('\n')}
 </tbody></table>
-<p class="small">답 글에서 ‘수명’이나 ‘몇 년을 산다’, 비용과 금액이 적힌 것을 규칙으로 셌습니다. 한 답이 여러 동물을 부르면 동물마다 셉니다. 개와 고양이는 가장 많이 부른 품종으로 셉니다. 많이 불렸다고 키우기 좋은 동물이라는 뜻은 아닙니다.</p>
-${credit(data, cats.map((c) => link(`${GR}/c/${c.key}`, c.name)).join(', '))}
+<p class="small">질문은 품종이나 종류를 추천해 달라는 것이었고 수명을 묻지는 않았습니다. “수명이 짧은 편”처럼 햇수가 없는 말은 세지 않았습니다. 금액 없이 돈이 든다고만 한 답은 ${total.cost}편입니다. 실제 수명의 출처는 동물별 돌봄 자료에 있습니다.</p>
+${credit(data, '질문을 누르면 GenRank의 답을 볼 수 있습니다.')}
 ${data.others.length ? `<p class="small">AI가 불렀지만 돌봄 자료를 아직 확인하지 않아 고를 수 없는 이름: ${data.others.map(esc).join(', ')}</p>` : ''}
 </section>`;
 }
+/** 통지표에 넣을 한 줄. 고른 동물 것만 보인다. */
+const said = (data, id) => { const t = topicOf(data, id); return `<p class="said" data-said="${id}" hidden>이번 주 AI의 ${link(topicUrl(t), t.category ? `${t.category} 추천 답` : `‘${t.question}’ 답`)} ${t.answers}편 가운데 몇 년을 사는지 적은 답은 ${t.life}편이었습니다. <small>출처: GenRank.com, ${weekText(data.week)}</small></p>`; };
 
 function home({ data, problem, site }) {
   const ids = choices(data);
   const state = problem ? PROBLEM[problem](data) : '';
   const picks = ids.map((id, i) => {
     const a = data?.animals[id];
-    return `<li><button type="button" data-pet="${id}" aria-pressed="${i === 0}">${petSvg(id)}<b>${esc(ANIMALS[id].name)}</b>${a ? `<span>${esc(calledAs(id, a))}AI ${a.modelsAsked}곳 중 ${a.models}곳</span>` : ''}</button></li>`;
+    return `<li><button type="button" data-pet="${id}" aria-pressed="${i === 0}">${petSvg(id)}<b>${esc(ANIMALS[id].name)}</b>${a ? `<span>${esc(calledAs(id, a))}답 ${topicOf(data, id).answers}편 중 ${a.answers}편</span>` : ''}</button></li>`;
   }).join('\n');
   return page({
     site, url: '/', root: '', cls: 'home', image: `/og/${ids[0]}.png`,
     title: `${TITLE}: 반려동물을 조르는 아이에게 먼저 건네는 게임기`,
     desc: `${data ? 'AI가 추천한 ' : ''}동물을 데려오기 전에 일주일만 돌봐 보세요. ${ids.map((id) => ANIMALS[id].name).join(', ')}의 실제 먹이와 청소 주기로 움직이고, 7일 뒤 통지표가 나옵니다.`,
     body: `<header class="card-top"><i class="hole" aria-hidden="true"></i><h1>${titleSvg}</h1>
-<p>동물을 키우자고 조르는 아이에게 먼저 건네는 일주일. ${data ? 'AI가 추천한' : '고른'} 동물이 진짜 하루에 맞춰 밥때를 알립니다.</p></header>
+<p>${data ? `AI가 반려동물을 추천한 답 ${data.total.answers}편 중 <a href="#finding">몇 년을 사는지 적은 답은 ${data.total.life}편</a>. 데려오기 전에 일주일만 돌봐 보세요.` : '동물을 키우자고 조르는 아이에게 먼저 건네는 일주일. 고른 동물이 진짜 하루에 맞춰 밥때를 알립니다.'}</p>
+${data ? `<p class="small">출처: ${link(GR, 'GenRank.com')}, ${weekText(data.week)} 측정</p>` : ''}</header>
 <main>
 <div class="toy">
 <section id="device" class="device" aria-label="게임기">
@@ -134,12 +140,12 @@ function home({ data, problem, site }) {
 <p id="notice" class="notice" role="alert" hidden></p>
 <section id="away" class="away" aria-labelledby="away-title" hidden><h2 id="away-title"></h2><ul id="away-list"></ul></section>
 <section id="names" aria-labelledby="names-title">
-<h2 id="names-title">${data ? '이번 주 AI가 부른 동물' : '깨울 수 있는 동물'}</h2>
+<h2 id="names-title">${data ? '이번 주 AI가 추천한 동물' : '깨울 수 있는 동물'}</h2>
 ${state ? `<p class="notice">${esc(state)}</p>` : ''}
 <ul class="picks">
 ${picks}
 </ul>
-${data ? credit(data, '많이 부른 순서이고, 키우기 좋은 순서가 아닙니다.') : ''}
+${data ? credit(data, '이름이 나온 답이 많은 순서이고, 키우기 좋은 순서가 아닙니다. 개와 고양이는 가장 많이 나온 품종으로 셉니다.') : ''}
 </section>
 <p id="week-state" class="small" role="status" data-week="${esc(data?.week ?? '')}"></p>
 </div>
@@ -150,9 +156,11 @@ ${data ? credit(data, '많이 부른 순서이고, 키우기 좋은 순서가 �
 <p>함께 지낸 동물: <b id="report-name"></b></p>
 <p id="report-end"></p>
 <table><thead><tr><th scope="col">돌봄</th><th scope="col">지킴</th><th scope="col">빠뜨림</th></tr></thead><tbody id="report-rows"></tbody></table>
+<p id="report-uncounted" class="small"></p>
 <h3>진짜로 데려오면</h3>
 <p><label>아이 나이 <select id="age">${Array.from({ length: 14 }, (_, i) => `<option value="${i + 4}"${i === 5 ? ' selected' : ''}>${i + 4}살</option>`).join('')}</select></label></p>
 <p id="report-years"></p>
+${data ? ids.map((id) => said(data, id)).join('\n') : ''}
 <p id="report-cost"></p>
 <h3>저녁 먹으며 함께 정할 질문</h3>
 <ol id="report-questions"></ol>
@@ -168,7 +176,7 @@ ${data ? finding(data) : ''}
 <h2 id="how">설명서</h2>
 <dl>
 <dt>고르기</dt><dd>동물을 바꾸고, 깨운 뒤에는 할 일을 바꿉니다.</dd>
-<dt>하기</dt><dd>알을 깨우고, 고른 일을 합니다. 때가 되면 할 일이 먼저 골라져 있습니다.</dd>
+<dt>하기</dt><dd>알을 깨우고, 고른 일을 합니다. 때가 되면 단추가 노랗게 바뀌고, 할 일이 먼저 골라져 있습니다.</dd>
 <dt>그만</dt><dd>앞으로 돌아갑니다.</dd>
 </dl>
 <p>창을 닫아도 시간은 흐릅니다. 밤 10시부터 아침 7시까지는 부르지 않습니다. 이틀 동안 아무도 돌보지 않으면 임시 보호자에게 갑니다. 기록은 이 브라우저에만 남습니다.</p>
@@ -176,7 +184,7 @@ ${data ? finding(data) : ''}
 <section id="care" aria-labelledby="care-title">
 <h2 id="care-title">동물별 돌봄 자료</h2>
 <ul class="links">${Object.keys(ANIMALS).map((id) => `<li>${link(`${id}/`, ANIMALS[id].name)}: ${esc(ANIMALS[id].feed.text)}</li>`).join('\n')}</ul>
-<p class="small">공공기관, 수의대, 수의사 단체의 글과 수의학 참고서에서 옮겼습니다. ${CHECKED}에 확인했고 수의사의 검수는 받지 않았습니다.</p>
+<p class="small">공공기관, 수의대, 수의사 단체의 글과 수의사가 쓴 참고서(머크 수의학 매뉴얼)에서 옮겼습니다. ${CHECKED}에 확인했고 수의사의 검수는 받지 않았습니다.</p>
 </section>
 </div>
 </main>
@@ -185,8 +193,9 @@ ${data ? finding(data) : ''}
 }
 
 function animalPage(id, { data, problem, site }) {
-  const a = ANIMALS[id], g = data?.animals[id];
-  const care = FIELDS.filter(([k]) => a[k]).map(([k, name]) => `<tr><th scope="row">${name}</th><td>${a[k].text ? `${esc(a[k].text)}<ul class="src">${a[k].src.map((s) => `<li>${link(SOURCES[s][1], SOURCES[s][0])}</li>`).join('')}</ul>` : '확인 못 함'}</td></tr>`).join('\n');
+  const a = ANIMALS[id], g = data?.animals[id], t = g && topicOf(data, id);
+  const care = FIELDS.filter(([k]) => a[k]?.text).map(([k, name]) => `<tr><th scope="row">${name}</th><td>${esc(a[k].text)}<ul class="src">${a[k].src.map((s) => `<li>${link(SOURCES[s][1], SOURCES[s][0])}</li>`).join('')}</ul></td></tr>`).join('\n');
+  const missing = FIELDS.filter(([k]) => a[k] && !a[k].text).map(([, name]) => name);
   const life = a.years ? a.life.text : '수명은 확인하지 못했습니다';
   return page({
     site, url: `/${id}/`, root: '../', cls: 'animal', image: `/og/${id}.png`,
@@ -194,17 +203,18 @@ function animalPage(id, { data, problem, site }) {
     desc: `${a.name}: ${life}. 먹이: ${a.feed.text}. 출처와 함께 읽고, 일주일 먼저 돌봐 보세요.`,
     body: `<header class="card-top"><i class="hole" aria-hidden="true"></i><p class="brand"><a href="../">${titleSvg}</a></p></header>
 <main><div class="toy"><div class="portrait">${petSvg(id)}</div>
-<p><a class="go" href="../?pet=${id}">${esc(a.name)} 일주일 먼저 돌봐 보기</a></p></div>
+<p><a class="go" href="../?pet=${id}">${data && !g ? '이번 주 AI가 추천한 동물 돌봐 보기' : `${esc(a.name)} 일주일 먼저 돌봐 보기`}</a></p></div>
 <div class="paper">
 <h1>${esc(a.name)}, 데려오기 전에</h1>
 <table class="care"><tbody>
 ${care}
 </tbody></table>
-<p class="small">${CHECKED}에 확인했습니다. 자료에 따라 다르면 범위로 적었고, 믿을 자료를 찾지 못한 항목은 비워 두었습니다. 외국 자료가 많고 수의사의 검수는 받지 않았습니다. 아프거나 걱정되면 동물병원에 물어보세요.</p>
+${missing.length ? `<p class="missing"><b>확인 못 함: ${missing.join(', ')}.</b> 공공기관, 수의대, 수의사 단체 자료에서 찾지 못해 짐작으로 적지 않았습니다. 데려오기 전에 동물병원에 물어보세요.</p>` : ''}
+<p class="small">${CHECKED}에 확인했습니다. 자료에 따라 다르면 범위로 적었습니다. 외국 자료가 많고 수의사의 검수는 받지 않았습니다. 아프거나 걱정되면 동물병원에 물어보세요.</p>
 <section aria-labelledby="ai"><h2 id="ai">이번 주 AI 답에서는</h2>
 ${problem ? `<p class="notice">${esc(PROBLEM[problem](data))}</p>` : ''}
-${g ? `<p>AI ${g.modelsAsked}곳 가운데 ${g.models}곳이 ${esc(g.label)}${calledAs(id, g) ? ` (${esc(a.name)} 품종 가운데 가장 많이 부른 이름)` : ''} 이름을 불렀습니다. 답 ${g.answersAsked}편 중 ${g.answers}편이고, 그 가운데 수명을 말한 답은 ${g.life}편, 돈 이야기를 한 답은 ${g.cost}편입니다. 품질이나 키우기 쉬운 정도의 순위가 아닙니다.</p>
-${credit(data, `카테고리 ${link(`${GR}/c/${g.category.key}`, g.category.name)}, 가장 많이 불린 질문 ${link(`${GR}/q/${g.question.slug}`, g.question.text)}`)}` : data ? `<p>${weekText(data.week)} AI 답에서는 ${esc(a.name)}를 찾지 못했습니다.</p>${credit(data, data.categories.map((c) => link(`${GR}/c/${c.key}`, c.name)).join(', '))}` : ''}
+${g ? `<p>${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}의 답 ${t.answers}편 중 ${g.answers}편에 ${esc(g.label)}${calledAs(id, g) && a.ai.category ? ' (가장 많이 나온 품종)' : ''} 이름이 나왔습니다. 몇 년을 사는지 적은 답은 ${t.life}편, 얼마가 드는지 금액을 적은 답은 ${t.amount}편입니다. 품질이나 키우기 쉬운 정도의 순위가 아닙니다.</p>
+${credit(data, `카테고리 ${link(`${GR}/c/${g.category.key}`, g.category.name)}, 이름이 가장 많이 나온 질문 ${link(`${GR}/q/${g.question.slug}`, g.question.text)}`)}` : data ? `<p>${weekText(data.week)} 답에는 ${esc(a.name)} 이야기가 없어 게임에서 고를 수 없습니다. AI가 다시 추천하면 고를 수 있게 됩니다.</p>${credit(data, data.topics.map((x) => link(topicUrl(x), x.category ?? x.question)).join(', '))}` : ''}
 </section>
 <nav aria-label="다른 동물"><h2>다른 동물</h2><ul class="links">${Object.keys(ANIMALS).filter((x) => x !== id).map((x) => `<li>${link(`../${x}/`, ANIMALS[x].name)}</li>`).join('')}</ul></nav>
 </div></main>`,
