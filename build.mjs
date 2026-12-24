@@ -92,7 +92,7 @@ function finding(data) {
 ${topics.map((t) => `<tr><th scope="row">${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}</th><td>${t.answers}</td><td>${t.life}</td><td>${t.amount}</td><td>${real(t) || '확인 못 함'}</td></tr>`).join('\n')}
 </tbody></table>
 <p class="small">질문은 품종이나 종류를 추천해 달라는 것이었고 수명을 묻지는 않았습니다. “수명이 짧은 편”처럼 햇수가 없는 말은 세지 않았습니다. 금액 없이 돈이 든다고만 한 답은 ${total.cost}편입니다. 실제 수명의 출처는 동물별 돌봄 자료에 있습니다.</p>
-<p class="small">GenRank.com이 발표한 결과가 아니라, 이 게임이 답 글에서 센 숫자입니다. 답을 모두 읽어 대조한 주만 보여 줍니다.</p>
+<p class="small">GenRank.com이 발표한 결과가 아니라, 이 게임이 답 글에서 센 숫자입니다. AI 도구 Claude로 답을 모두 읽어 대조한 주만 보여 줍니다.</p>
 ${credit(data, '질문을 누르면 GenRank의 답을 볼 수 있습니다.')}
 ${data.others.length ? `<p class="small">AI가 불렀지만 돌봄 자료를 아직 확인하지 않아 고를 수 없는 이름: ${data.others.map(esc).join(', ')}</p>` : ''}
 </section>`;
