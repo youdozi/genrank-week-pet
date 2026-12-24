@@ -11,7 +11,7 @@ import { preview } from './preview.mjs';
 const { chromium } = createRequire(import.meta.url)(resolve(process.env.PLAYWRIGHT));
 const shots = new URL('../docs/screens/', import.meta.url).pathname;
 const dist = new URL('../dist', import.meta.url).pathname;
-const PORT = 20000 + (process.pid % 20000);
+const PORT = 20000 + (process.pid * 3) % 39000; // 서버가 셋이라, 동시에 돌린 검사와 겹치지 않게 3씩 띈다
 const blank = join(await mkdtemp(join(tmpdir(), 'week-pet-blank-')), 'dist');
 await build({ out: blank, data: null, problem: 'nokey', site: 'http://localhost' });
 // FAKE 가짜 응답, REAL npm run build가 만든 dist, BLANK 자료 없음

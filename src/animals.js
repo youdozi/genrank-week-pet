@@ -43,6 +43,18 @@ const f = (text = null, ...src) => ({ text, src });
 const morning = [7, 12], evening = [17, 22], anytime = [7, 22];
 const r = (task, [from, to], more) => ({ task, from, to, ...more });
 
+// 사랑앵무와 왕관앵무는 같은 앵무새 자료를 쓴다
+const PARROT = {
+  does: { feed: '물과 먹이', clean: '새장 치우기', play: '새장 밖 놀이', check: '몸 살피기' },
+  feed: f('물과 그릇은 매일 갈고 씻습니다. 펠릿에 채소와 과일을 매일 조금 더합니다', 'birdFeed'),
+  clean: f('더러운 곳은 매일, 전체 청소는 필요할 때', 'birdAvs'),
+  play: f('새장 밖으로 내보내 움직이게 하고, 그동안 눈을 떼지 않습니다. 얼마나 자주인지는 자료에 없습니다', 'birdHome', 'birdAvs'),
+  check: f('아픈 티를 잘 숨깁니다. 새장 밖에 있을 때 살피고, 정기 검진을 받습니다', 'birdAvs'),
+  temp: f('사람이 지내기 편한 온도. 창가와 에어컨 옆은 피합니다', 'birdHome'),
+  cost: f(),
+  rules: [r('feed', morning), r('clean', anytime)],
+};
+
 // ai: GenRank 순위에서 이 동물을 찾는 방법. category가 있으면 그 카테고리에서 가장 많이 부른 품종을 쓴다.
 export const ANIMALS = {
   dog: {
@@ -101,31 +113,17 @@ export const ANIMALS = {
     ask: '햄스터는 밤에 깨어 움직입니다. 집을 어느 방에 둘까요?',
   },
   budgie: {
+    ...PARROT,
     name: '사랑앵무', ai: { name: /사랑앵무|사랑새|잉꼬|버저리가|버지|budg/i }, years: [5, 10],
-    does: { feed: '물과 먹이', clean: '새장 치우기', play: '새장 밖 놀이', check: '몸 살피기' },
     did: { feed: ['낟알 껍질을 톡톡 까요', '채소는 던지고 놀아요'], clean: ['새 바닥을 기웃거려요', '깃털이 풀풀 날렸어요'], play: ['방을 한 바퀴 날았어요', '커튼 위에서 안 내려와요'], check: ['고개를 갸웃해요'] },
     life: f('5~10년', 'birdLife'),
-    feed: f('물과 그릇은 매일 갈고 씻습니다. 펠릿에 채소와 과일을 매일 조금 더합니다', 'birdFeed'),
-    clean: f('더러운 곳은 매일, 전체 청소는 필요할 때', 'birdAvs'),
-    play: f('새장 밖으로 내보내 움직이게 하고, 그동안 눈을 떼지 않습니다. 얼마나 자주인지는 자료에 없습니다', 'birdHome', 'birdAvs'),
-    check: f('아픈 티를 잘 숨깁니다. 새장 밖에 있을 때 살피고, 정기 검진을 받습니다', 'birdAvs'),
-    temp: f('사람이 지내기 편한 온도. 창가와 에어컨 옆은 피합니다', 'birdHome'),
-    cost: f(),
-    rules: [r('feed', morning), r('clean', anytime)],
     ask: '새장 밖으로 꺼내 줄 시간은 하루 중 언제가 좋을까요?',
   },
   cockatiel: {
+    ...PARROT,
     name: '왕관앵무', ai: { name: /왕관앵무|코카틸|cockatiel/i }, years: [20, 20], upto: true,
-    does: { feed: '물과 먹이', clean: '새장 치우기', play: '새장 밖 놀이', check: '몸 살피기' },
     did: { feed: ['펠릿을 와작와작 부숴요', '과일부터 쏙 골라 먹어요'], clean: ['깃을 세우고 지켜봐요', '깃털 가루가 뽀얗게 나왔어요'], play: ['어깨에 앉아 휘파람을 불어요', '머리를 숙이고 긁어 달래요'], check: ['머리 깃을 내렸어요'] },
     life: f('20년까지', 'birdLife'),
-    feed: f('물과 그릇은 매일 갈고 씻습니다. 펠릿에 채소와 과일을 매일 조금 더합니다', 'birdFeed'),
-    clean: f('더러운 곳은 매일, 전체 청소는 필요할 때', 'birdAvs'),
-    play: f('새장 밖으로 내보내 움직이게 하고, 그동안 눈을 떼지 않습니다. 얼마나 자주인지는 자료에 없습니다', 'birdHome', 'birdAvs'),
-    check: f('아픈 티를 잘 숨깁니다. 새장 밖에 있을 때 살피고, 정기 검진을 받습니다', 'birdAvs'),
-    temp: f('사람이 지내기 편한 온도. 창가와 에어컨 옆은 피합니다', 'birdHome'),
-    cost: f(),
-    rules: [r('feed', morning), r('clean', anytime)],
     ask: '아이가 어른이 된 뒤에도 이 새는 누구와 살까요?',
   },
   guppy: {
