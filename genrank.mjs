@@ -1,6 +1,7 @@
 // GenRank API를 읽어 화면에 쓸 요약을 만든다. 원본 응답은 .cache에만 둔다.
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { ANIMALS } from './src/animals.js';
 
 const BASE = 'https://www.genrank.com/api/v2';
@@ -137,4 +138,11 @@ export async function loadWeek({ key, file, cacheDir, log = console.log, ...net 
     log(`경고: ${e.message}`);
     return { data: saved, problem: 'error' };
   }
+}
+
+// npm run data: 자료만 받는다. 받지 못하면 실패로 끝내 자동 배포를 멈춘다.
+if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+  const at = (p) => new URL(p, import.meta.url).pathname;
+  const { problem } = await loadWeek({ key: process.env.GENRANK_API_KEY?.trim(), file: at('./data/week.json'), cacheDir: at('./.cache') });
+  if (problem || !process.env.GENRANK_API_KEY) { console.error(`자료를 받지 못했습니다: ${problem ?? 'nokey'}`); process.exitCode = 1; }
 }

@@ -1,0 +1,121 @@
+{
+ "week": "2026-12-20",
+ "total": {
+  "answers": 72,
+  "life": 3,
+  "amount": 0,
+  "cost": 11
+ },
+ "topics": [
+  {
+   "key": "animals-dogs",
+   "category": "강아지",
+   "questions": 6,
+   "answers": 36,
+   "life": 0,
+   "amount": 0,
+   "cost": 7
+  },
+  {
+   "key": "animals-cats",
+   "category": "고양이",
+   "questions": 4,
+   "answers": 24,
+   "life": 0,
+   "amount": 0,
+   "cost": 3
+  },
+  {
+   "key": "pets-best-general",
+   "question": "관상어 처음 키울 때 좋은 물고기 추천해 줘",
+   "slug": "pets-best-general",
+   "answers": 6,
+   "life": 0,
+   "amount": 0,
+   "cost": 0
+  },
+  {
+   "key": "pets-best-general-2",
+   "question": "키우기 좋은 앵무새 종류 뭐 있어?",
+   "slug": "pets-best-general-2",
+   "answers": 6,
+   "life": 3,
+   "amount": 0,
+   "cost": 1
+  }
+ ],
+ "animals": {
+  "dog": {
+   "label": "푸들",
+   "topic": "animals-dogs",
+   "answers": 24,
+   "category": {
+    "key": "animals-dogs",
+    "name": "강아지"
+   },
+   "question": {
+    "slug": "dog-breeds-easiest-train-ko",
+    "text": "훈련이 가장 쉬운 강아지 품종은?"
+   }
+  },
+  "cat": {
+   "label": "랙돌",
+   "topic": "animals-cats",
+   "answers": 17,
+   "category": {
+    "key": "animals-cats",
+    "name": "고양이"
+   },
+   "question": {
+    "slug": "cat-breeds-affectionate-ko",
+    "text": "가장 애교 많은 고양이 품종은?"
+   }
+  },
+  "budgie": {
+   "label": "사랑앵무",
+   "topic": "pets-best-general-2",
+   "answers": 6,
+   "category": {
+    "key": "animals-pets",
+    "name": "기타 반려동물"
+   },
+   "question": {
+    "slug": "pets-best-general-2",
+    "text": "키우기 좋은 앵무새 종류 뭐 있어?"
+   }
+  },
+  "cockatiel": {
+   "label": "코카틸",
+   "topic": "pets-best-general-2",
+   "answers": 6,
+   "category": {
+    "key": "animals-pets",
+    "name": "기타 반려동물"
+   },
+   "question": {
+    "slug": "pets-best-general-2",
+    "text": "키우기 좋은 앵무새 종류 뭐 있어?"
+   }
+  },
+  "guppy": {
+   "label": "구피",
+   "topic": "pets-best-general",
+   "answers": 6,
+   "category": {
+    "key": "animals-pets",
+    "name": "기타 반려동물"
+   },
+   "question": {
+    "slug": "pets-best-general",
+    "text": "관상어 처음 키울 때 좋은 물고기 추천해 줘"
+   }
+  }
+ },
+ "others": [
+  "베타피쉬",
+  "모란앵무",
+  "플래티",
+  "네온 테트라",
+  "코뉴어"
+ ]
+}

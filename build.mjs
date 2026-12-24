@@ -1,4 +1,4 @@
-import { cp, mkdir, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { deflateSync, crc32 } from 'node:zlib';
 import { pathToFileURL } from 'node:url';
 import { ANIMALS, CHECKED, FIELDS, SOURCES } from './src/animals.js';
@@ -81,6 +81,7 @@ const lifeShort = ({ years: y, upto }) => (!y ? '확인 못 함' : upto ? `${y[1
 const credit = (data, links) => `<p class="credit">출처: ${link('https://www.genrank.com/ko-kr', 'GenRank.com')}, ${weekText(data.week)} 측정. ${links}</p>`;
 const calledAs = (id, a) => (ANIMALS[id].ai.category ? `${a.label}, ` : '');
 
+// 햇수와 금액은 답 글을 규칙으로 센 것이라 틀릴 수 있다. 답을 읽어 대조한 주(data/checked.json)의 숫자만 보인다.
 function finding(data) {
   const { total, topics } = data, silent = topics.filter((t) => t.category && !t.life);
   const real = (t) => choices(data).filter((id) => data.animals[id].topic === t.key).map((id) => `${ANIMALS[id].name} <span>${lifeShort(ANIMALS[id])}</span>`).join('<br>');
@@ -91,14 +92,15 @@ function finding(data) {
 ${topics.map((t) => `<tr><th scope="row">${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}</th><td>${t.answers}</td><td>${t.life}</td><td>${t.amount}</td><td>${real(t) || '확인 못 함'}</td></tr>`).join('\n')}
 </tbody></table>
 <p class="small">질문은 품종이나 종류를 추천해 달라는 것이었고 수명을 묻지는 않았습니다. “수명이 짧은 편”처럼 햇수가 없는 말은 세지 않았습니다. 금액 없이 돈이 든다고만 한 답은 ${total.cost}편입니다. 실제 수명의 출처는 동물별 돌봄 자료에 있습니다.</p>
+<p class="small">GenRank.com이 발표한 결과가 아니라, 이 게임이 답 글에서 센 숫자입니다. 답을 모두 읽어 대조한 주만 보여 줍니다.</p>
 ${credit(data, '질문을 누르면 GenRank의 답을 볼 수 있습니다.')}
 ${data.others.length ? `<p class="small">AI가 불렀지만 돌봄 자료를 아직 확인하지 않아 고를 수 없는 이름: ${data.others.map(esc).join(', ')}</p>` : ''}
 </section>`;
 }
 /** 통지표에 넣을 한 줄. 고른 동물 것만 보인다. */
-const said = (data, id) => { const t = topicOf(data, id); return `<p class="said" data-said="${id}" hidden>이번 주 AI의 ${link(topicUrl(t), t.category ? `${t.category} 추천 답` : `‘${t.question}’ 답`)} ${t.answers}편 가운데 몇 년을 사는지 적은 답은 ${t.life}편이었습니다. <small>출처: GenRank.com, ${weekText(data.week)}</small></p>`; };
+const said = (data, id) => { const t = topicOf(data, id); return `<p class="said" data-said="${id}" hidden>AI의 ${link(topicUrl(t), t.category ? `${t.category} 추천 답` : `‘${t.question}’ 답`)} ${t.answers}편 가운데 몇 년을 사는지 적은 답은 ${t.life}편이었습니다. <small>출처: GenRank.com, ${weekText(data.week)}</small></p>`; };
 
-function home({ data, problem, site }) {
+function home({ data, checked, problem, site }) {
   const ids = choices(data);
   const state = problem ? PROBLEM[problem](data) : '';
   const picks = ids.map((id, i) => {
@@ -110,8 +112,8 @@ function home({ data, problem, site }) {
     title: `${TITLE}: 반려동물을 조르는 아이에게 먼저 건네는 게임기`,
     desc: `${data ? 'AI가 추천한 ' : ''}동물을 데려오기 전에 일주일만 돌봐 보세요. ${ids.map((id) => ANIMALS[id].name).join(', ')}의 실제 먹이와 청소 주기로 움직이고, 7일 뒤 통지표가 나옵니다.`,
     body: `<header class="card-top"><i class="hole" aria-hidden="true"></i><h1>${titleSvg}</h1>
-<p>${data ? `AI가 반려동물을 추천한 답 ${data.total.answers}편 중 <a href="#finding">몇 년을 사는지 적은 답은 ${data.total.life}편</a>. 데려오기 전에 일주일만 돌봐 보세요.` : '동물을 키우자고 조르는 아이에게 먼저 건네는 일주일. 고른 동물이 진짜 하루에 맞춰 밥때를 알립니다.'}</p>
-${data ? `<p class="small">출처: ${link(GR, 'GenRank.com')}, ${weekText(data.week)} 측정</p>` : ''}</header>
+<p>${checked ? `AI가 반려동물을 추천한 답 ${checked.total.answers}편 중 <a href="#finding">몇 년을 사는지 적은 답은 ${checked.total.life}편</a>. 데려오기 전에 일주일만 돌봐 보세요.` : '동물을 키우자고 조르는 아이에게 먼저 건네는 일주일. 고른 동물이 진짜 하루에 맞춰 밥때를 알립니다.'}</p>
+${checked ? `<p class="small">출처: ${link(GR, 'GenRank.com')}, ${weekText(checked.week)} 측정</p>` : ''}</header>
 <main>
 <div class="toy">
 <section id="device" class="device" aria-label="게임기">
@@ -160,7 +162,7 @@ ${data ? credit(data, '이름이 나온 답이 많은 순서이고, 키우기 �
 <h3>진짜로 데려오면</h3>
 <p><label>아이 나이 <select id="age">${Array.from({ length: 14 }, (_, i) => `<option value="${i + 4}"${i === 5 ? ' selected' : ''}>${i + 4}살</option>`).join('')}</select></label></p>
 <p id="report-years"></p>
-${data ? ids.map((id) => said(data, id)).join('\n') : ''}
+${checked ? choices(checked).map((id) => said(checked, id)).join('\n') : ''}
 <p id="report-cost"></p>
 <h3>저녁 먹으며 함께 정할 질문</h3>
 <ol id="report-questions"></ol>
@@ -171,7 +173,7 @@ ${data ? ids.map((id) => said(data, id)).join('\n') : ''}
 </div>
 <p id="share-note" role="status"></p>
 </section>
-${data ? finding(data) : ''}
+${checked ? finding(checked) : ''}
 <section class="how" aria-labelledby="how">
 <h2 id="how">설명서</h2>
 <dl>
@@ -192,7 +194,7 @@ ${data ? finding(data) : ''}
   });
 }
 
-function animalPage(id, { data, problem, site }) {
+function animalPage(id, { data, checked, problem, site }) {
   const a = ANIMALS[id], g = data?.animals[id], t = g && topicOf(data, id);
   const care = FIELDS.filter(([k]) => a[k]?.text).map(([k, name]) => `<tr><th scope="row">${name}</th><td>${esc(a[k].text)}<ul class="src">${a[k].src.map((s) => `<li>${link(SOURCES[s][1], SOURCES[s][0])}</li>`).join('')}</ul></td></tr>`).join('\n');
   const missing = FIELDS.filter(([k]) => a[k] && !a[k].text).map(([, name]) => name);
@@ -213,19 +215,20 @@ ${missing.length ? `<p class="missing"><b>확인 못 함: ${missing.join(', ')}.
 <p class="small">${CHECKED}에 확인했습니다. 자료에 따라 다르면 범위로 적었습니다. 외국 자료가 많고 수의사의 검수는 받지 않았습니다. 아프거나 걱정되면 동물병원에 물어보세요.</p>
 <section aria-labelledby="ai"><h2 id="ai">이번 주 AI 답에서는</h2>
 ${problem ? `<p class="notice">${esc(PROBLEM[problem](data))}</p>` : ''}
-${g ? `<p>${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}의 답 ${t.answers}편 중 ${g.answers}편에 ${esc(g.label)}${calledAs(id, g) && a.ai.category ? ' (가장 많이 나온 품종)' : ''} 이름이 나왔습니다. 몇 년을 사는지 적은 답은 ${t.life}편, 얼마가 드는지 금액을 적은 답은 ${t.amount}편입니다. 품질이나 키우기 쉬운 정도의 순위가 아닙니다.</p>
+${g ? `<p>${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}의 답 ${t.answers}편 중 ${g.answers}편에 ${esc(g.label)}${calledAs(id, g) && a.ai.category ? ' (가장 많이 나온 품종)' : ''} 이름이 나왔습니다. 품질이나 키우기 쉬운 정도의 순위가 아닙니다.</p>
 ${credit(data, `카테고리 ${link(`${GR}/c/${g.category.key}`, g.category.name)}, 이름이 가장 많이 나온 질문 ${link(`${GR}/q/${g.question.slug}`, g.question.text)}`)}` : data ? `<p>${weekText(data.week)} 답에는 ${esc(a.name)} 이야기가 없어 게임에서 고를 수 없습니다. AI가 다시 추천하면 고를 수 있게 됩니다.</p>${credit(data, data.topics.map((x) => link(topicUrl(x), x.category ?? x.question)).join(', '))}` : ''}
+${checked?.animals[id] ? said(checked, id).replace(' hidden', '') : ''}
 </section>
 <nav aria-label="다른 동물"><h2>다른 동물</h2><ul class="links">${Object.keys(ANIMALS).filter((x) => x !== id).map((x) => `<li>${link(`../${x}/`, ANIMALS[x].name)}</li>`).join('')}</ul></nav>
 </div></main>`,
   });
 }
 
-export async function build({ out, data, problem, site }) {
+export async function build({ out, data, checked, problem, site }) {
   await rm(out, { recursive: true, force: true });
   await mkdir(`${out}/og`, { recursive: true });
   await cp(new URL('./src/', import.meta.url), out, { recursive: true });
-  const ctx = { data, problem, site }, ids = Object.keys(ANIMALS);
+  const ctx = { data, checked, problem, site }, ids = Object.keys(ANIMALS);
   await writeFile(`${out}/index.html`, home(ctx));
   for (const id of ids) {
     await mkdir(`${out}/${id}`);
@@ -242,7 +245,8 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const at = (p) => new URL(p, import.meta.url).pathname;
   const site = (process.env.SITE_URL || 'http://localhost:4173').replace(/\/$/, '');
   const { data, problem } = await loadWeek({ key: process.env.GENRANK_API_KEY?.trim(), file: at('./data/week.json'), cacheDir: at('./.cache') });
-  await build({ out: at('./dist'), data, problem, site });
+  const checked = JSON.parse(await readFile(at('./data/checked.json'), 'utf8'));
+  await build({ out: at('./dist'), data, checked, problem, site });
   console.log(`dist 완성. GenRank 자료: ${data ? `${data.week} 주` : '없음'}${problem ? ` (${{ nokey: '.env에 키가 없음', error: '읽기 실패', empty: '맞는 동물 없음' }[problem]})` : ''}`);
   if (!process.env.SITE_URL) console.log('SITE_URL이 없어 공유 그림과 대표 주소가 localhost입니다. 배포할 때 SITE_URL을 넣으세요.');
 }

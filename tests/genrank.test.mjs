@@ -72,7 +72,7 @@ const files = async (dir) => (await readdir(dir, { recursive: true, withFileType
 test('결과물: 키가 없고, 페이지마다 제목, 설명, 그림, 출처가 있다', async (t) => {
   const dir = await temp(t), out = join(dir, 'dist'), logs = [];
   const { data, problem } = await load(dir, fakeFetch().fetch, { log: (x) => logs.push(x) });
-  await build({ out, data, problem, site });
+  await build({ out, data, checked: data, problem, site });
   for (const f of [...await files(out), join(dir, 'data', 'week.json')]) assert.ok(!(await readFile(f)).includes(KEY), f);
   assert.ok(!logs.join().includes(KEY));
   const titles = new Set();
@@ -85,6 +85,17 @@ test('결과물: 키가 없고, 페이지마다 제목, 설명, 그림, 출처�
     assert.match(html, /genrank\.com\/ko-kr\/[cq]\/animals-/); assert.ok(!/noindex/.test(html));
   }
   assert.equal(titles.size, 9);
+});
+
+test('새 주의 햇수와 금액은 대조하기 전에는 화면에 나오지 않는다', async (t) => {
+  const out = join(await temp(t), 'dist'), { data: checked } = await load(await temp(t), fakeFetch().fetch);
+  const data = structuredClone(checked); data.week = '2026-12-27';
+  for (const x of [data.total, ...data.topics]) Object.assign(x, { life: 991, amount: 992, cost: 993 });
+  await build({ out, data, checked, problem: null, site });
+  for (const f of await files(out)) if (f.endsWith('.html')) assert.doesNotMatch(await readFile(f, 'utf8'), /99[123]/, f);
+  const html = await readFile(join(out, 'index.html'), 'utf8');
+  assert.match(html, /몇 년을 사는지 적은 답은 5편<\/a>[^]*2026년 12월 20일 주 측정<\/p><\/header>/); // 센 숫자는 대조한 주
+  assert.match(html, /class="picks">[^]*2026년 12월 27일 주 측정/); // 추천한 동물은 새 주
 });
 
 test('자료가 없을 때: 순위처럼 보이는 숫자 없이 까닭을 적는다', async (t) => {
@@ -100,6 +111,6 @@ test('자료가 없을 때: 순위처럼 보이는 숫자 없이 까닭을 적�
 test('API가 준 글자는 태그가 되지 않는다', async (t) => {
   const dir = await temp(t), out = join(dir, 'dist'), { data } = await load(dir, fakeFetch().fetch);
   data.animals.dog.label = '<img src=x onerror=alert(1)>'; data.others = ['"><script>x</script>'];
-  await build({ out, data, problem: null, site });
+  await build({ out, data, checked: data, problem: null, site });
   for (const f of ['index.html', 'dog/index.html']) assert.ok(!/<img|<script>x/.test(await readFile(join(out, f), 'utf8')));
 });

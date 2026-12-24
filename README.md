@@ -8,13 +8,14 @@
 
 2026년 12월 20일 주, 반려동물을 추천해 달라는 질문 12개에 AI 6곳이 쓴 답은 72편입니다. 이 가운데 몇 년을 사는지 적은 답은 3편(모두 앵무새 질문), 얼마가 드는지 금액을 적은 답은 0편입니다. 강아지와 고양이 답 60편에는 햇수가 한 번도 없었습니다. 질문이 수명을 묻지는 않았습니다.
 
-이 주의 답 72편은 Claude가 모두 읽어 하나씩 판정했고, 그 판정과 `genrank.mjs`의 규칙이 센 결과가 같았습니다. 규칙은 읽은 뒤에 고친 것이라, 다음 주부터는 규칙으로만 셉니다. 화면의 숫자는 새 측정이 나올 때마다 다시 셉니다.
+GenRank.com이 발표한 결과가 아니라 이 게임이 답 글에서 센 숫자입니다. 이 주의 답 72편은 AI 도구인 Claude가 모두 읽어 하나씩 판정했고, 그 판정과 `genrank.mjs`의 규칙이 센 결과가 같았습니다. 규칙은 읽은 뒤에 고친 것이라 다음 주 답에서도 맞는다고 볼 수 없습니다. 그래서 이 숫자는 자동으로 바뀌지 않습니다.
 
 ## 실행
 
 Node 22.9 이상만 있으면 됩니다. 설치할 패키지는 없습니다.
 
     cp .env.example .env     # GENRANK_API_KEY를 적습니다. https://www.genrank.com/api-key
+    npm run data             # 자료만 받습니다. 실패하면 오류로 끝납니다
     npm run build            # 자료를 읽고 dist/를 만듭니다
     npm start                # http://localhost:4173
     npm test
@@ -23,6 +24,12 @@ Node 22.9 이상만 있으면 됩니다. 설치할 패키지는 없습니다.
 - 키가 없어도 만들어집니다. 이때는 AI가 부른 정도 없이 돌봄 자료를 확인한 동물만 나오고, 화면에 그렇게 적습니다.
 - 가짜 응답으로 만든 화면은 `node tests/preview.mjs`가 임시 폴더에 만듭니다. 나온 경로를 `node serve.mjs 경로`로 엽니다.
 - 브라우저 검사는 이미 설치된 크롬과 playwright-core를 씁니다. `PLAYWRIGHT=/경로/playwright-core node tests/browser.mjs fast`, 2분짜리는 `slow`.
+
+## 자동 배포
+
+`.github/workflows/pages.yml`이 main에 올릴 때, 손으로 실행할 때, 매주 일요일 낮에 테스트, 자료 받기, 빌드, GitHub Pages 배포를 차례로 합니다. 하나라도 실패하면 배포하지 않으므로 마지막 정상 화면이 남습니다. 키는 자료를 받는 단계에만 들어갑니다.
+
+매주 저절로 바뀌는 것은 AI가 추천한 동물과 이름이 나온 답의 수입니다. API가 준 값을 그대로 셉니다. 햇수와 금액을 적은 답의 수는 답 글을 규칙으로 센 것이라, 대조를 마친 `data/checked.json`의 주만 보여 줍니다. 새 주로 바꾸려면 `npm run data`를 하고, `.cache/주.json`의 답을 읽어 `data/week.json`의 숫자와 맞춰 본 뒤, 맞으면 `cp data/week.json data/checked.json`을 커밋합니다.
 
 ## GenRank.com API
 
