@@ -1,0 +1,125 @@
+// 돌봄 자료. 공공기관, 수의대, 수의사 단체의 글과 수의학 참고서, 논문에서만 옮겼다.
+// text가 null이면 믿을 자료를 찾지 못한 것이다. 화면에는 "확인 못 함"으로 나온다.
+// rules는 자료의 주기를 게임 하루에 놓은 것이다. 시각은 게임이 정했고 자료에는 없다.
+const AVS = 'https://avs.nparks.gov.sg/pets/caring-for-a-pet/';
+const AVS_PDF = 'https://isomer-user-content.by.gov.sg/30/';
+const MERCK = 'https://www.merckvetmanual.com/';
+export const CHECKED = '2026-12-24';
+export const SOURCES = {
+  mafra: ['농림축산식품부 2025년 반려동물 양육현황 조사', 'https://www.mafra.go.kr/bbs/home/792/594753/download.do'],
+  dogLife: ['영국 왕립수의대 등, 개 30,563마리 수명표 (2022)', 'https://doi.org/10.1038/s41598-022-10341-6'],
+  catLife: ['영국 왕립수의대 등, 고양이 수명 연구 (2015)', 'https://doi.org/10.1177/1098612X14536176'],
+  dogHome: ['머크 수의학 매뉴얼, 개의 집 마련하기', MERCK + 'dog-owners/selecting-and-providing-a-home-for-a-dog/providing-a-home-for-a-dog'],
+  dogAvs: ['싱가포르 동물수의서비스(AVS), 개 돌보기', AVS + 'dog/'],
+  catFeed: ['코넬대 수의대 고양이 건강센터, 먹이 주는 횟수', 'https://www.vet.cornell.edu/departments-centers-and-institutes/cornell-feline-health-center/health-information/feline-health-topics/how-often-should-you-feed-your-cat'],
+  catLitter: ['텍사스 A&M 수의대, 고양이 화장실', 'https://vetmed.tamu.edu/news/pet-talk/litter-box-etiquette/'],
+  catAvs: ['싱가포르 AVS, 고양이 보호자 안내 (PDF)', AVS_PDF + 'f4cf3bfe-6c6d-4f3f-b687-54637122b777/03_AVS_Pet%20Management%20Poster_Cats.pdf'],
+  rabbitSeattle: ['시애틀시 동물보호소, 토끼 돌봄 안내 (PDF)', 'https://www.seattle.gov/Documents/Departments/AnimalShelter/care-guides/care-sheet-rabbit.pdf'],
+  rabbitIllinois: ['일리노이대 수의대, 토끼의 건강한 습관', 'https://vetmed.illinois.edu/pet-health-columns/healthy-habits-for-pet-rabbits/'],
+  rabbitNcsu: ['노스캐롤라이나 주립대 수의대 병원, 토끼 돌보기', 'https://hospital.cvm.ncsu.edu/?p=4005'],
+  rabbitMerck: ['머크 수의학 매뉴얼, 토끼의 집 마련하기', MERCK + 'all-other-pets/rabbits/providing-a-home-for-a-rabbit'],
+  hamLife: ['머크 수의학 매뉴얼, 햄스터의 특징', MERCK + 'all-other-pets/hamsters/description-and-physical-characteristics-of-hamsters'],
+  hamHome: ['머크 수의학 매뉴얼, 햄스터의 집 마련하기', MERCK + 'all-other-pets/hamsters/providing-a-home-for-a-hamster'],
+  hamAvs: ['싱가포르 AVS, 햄스터 보호자 안내 (PDF)', AVS_PDF + 'c24110f7-afb9-43d4-beac-990b102bc7ce/03_AVS_Pet%20Management%20Poster_Hamsters.pdf'],
+  birdLife: ['머크 수의학 매뉴얼, 반려 새 고르기', MERCK + 'bird-owners/choosing-and-taking-care-of-a-pet-bird/choosing-a-pet-bird'],
+  birdFeed: ['머크 수의학 매뉴얼, 새 먹이기', MERCK + 'bird-owners/choosing-and-taking-care-of-a-pet-bird/feeding-a-pet-bird'],
+  birdHome: ['머크 수의학 매뉴얼, 새의 집 마련하기', MERCK + 'bird-owners/choosing-and-taking-care-of-a-pet-bird/providing-a-home-for-a-bird'],
+  birdAvs: ['싱가포르 AVS, 앵무새 보호자 안내 (PDF)', AVS_PDF + '7f569e74-7c73-4a85-b709-d4526194a125/AVS_%208%20ways%20to%20be%20a%20good%20parrot%20owner.pdf'],
+  fishUh: ['하와이대, 교실에서 구피 돌보기 (PDF)', 'https://manoa.hawaii.edu/sealearning/sites/default/files/5LS_Aquaponics_Teacher%20Recs.pdf'],
+  fishMerck: ['머크 수의학 매뉴얼, 물고기의 일상 관리', MERCK + 'all-other-pets/fish/routine-health-care-of-fish'],
+  gecko: ['영국 소동물수의사회(BSAVA), 레오파드게코 돌봄 안내 (PDF)', 'https://cdn.prod.website-files.com/643bf9c53426eff79668297c/6622a8c8ef418f3f96e1c44f_BSAVA%20Leopard%20Gecko%20care%20sheet.pdf'],
+  reptileMerck: ['머크 수의학 매뉴얼, 파충류의 집', MERCK + 'all-other-pets/reptiles/housing-of-reptiles'],
+};
+const f = (text = null, ...src) => ({ text, src });
+const morning = [7, 12], evening = [17, 22], anytime = [7, 22];
+const r = (task, [from, to], more) => ({ task, from, to, ...more });
+
+// ai: GenRank 순위에서 이 동물을 찾는 방법. category가 있으면 그 카테고리에서 가장 많이 부른 품종을 쓴다.
+export const ANIMALS = {
+  dog: {
+    name: '개', ai: { category: /dog/ }, years: [11.2, 11.2], won: 135000,
+    does: { feed: '밥 주기', clean: '치우기', play: '산책과 놀이', check: '몸 살피기' },
+    life: f('평균 11.2년 (영국 조사). 품종에 따라 4.5년에서 12.7년까지 다릅니다', 'dogLife'),
+    feed: f('다 자란 개는 하루 1~2번. 큰 개는 적어도 2번으로 나눠 줍니다', 'dogHome'),
+    clean: f(),
+    play: f('매일 몸을 움직여야 합니다. 필요한 양은 나이와 품종마다 다릅니다', 'dogAvs'),
+    temp: f(),
+    cost: f('평균 13만 5천 원 (병원비 포함)', 'mafra'),
+    rules: [r('feed', morning), r('feed', evening), r('play', anytime)],
+    ask: '비 오는 날과 시험 기간의 산책은 누가 나갈까요?',
+  },
+  cat: {
+    name: '고양이', ai: { category: /cat/ }, years: [14, 14], won: 92000,
+    does: { feed: '밥 주기', clean: '화장실 치우기', play: '놀아 주기', check: '몸 살피기' },
+    life: f('가운데값 14년 (영국 조사). 절반이 9~17년 사이입니다', 'catLife'),
+    feed: f('한 살이 넘으면 하루 1~2번', 'catFeed'),
+    clean: f('화장실은 하루 한 번 이상 떠내고, 모래는 1~3주마다 모두 갈아 줍니다', 'catLitter', 'catAvs'),
+    play: f(),
+    temp: f(),
+    cost: f('평균 9만 2천 원 (병원비 포함)', 'mafra'),
+    rules: [r('feed', morning), r('feed', evening), r('clean', anytime)],
+    ask: '화장실 모래는 어디에 두고, 매일 누가 치울까요?',
+  },
+  rabbit: {
+    name: '토끼', ai: { name: /토끼|래빗|rabbit/i }, years: [8, 12],
+    does: { feed: '건초와 잎채소', clean: '화장실 치우기', play: '울타리 밖 놀이', check: '몸 살피기' },
+    life: f('8~12년', 'rabbitSeattle'),
+    feed: f('건초는 늘 채워 두고, 잎채소를 하루 1~2번 줍니다', 'rabbitIllinois', 'rabbitNcsu'),
+    clean: f('더러운 곳은 매일, 집 전체는 일주일에 한 번 이상', 'rabbitMerck', 'rabbitSeattle'),
+    play: f('매일 울타리 밖에서 적어도 1~2시간', 'rabbitSeattle'),
+    temp: f('16~21도. 27도가 넘는 곳에 오래 있으면 아플 수 있습니다', 'rabbitSeattle', 'rabbitMerck'),
+    cost: f(),
+    rules: [r('feed', morning), r('feed', evening), r('clean', anytime), r('play', [12, 22])],
+    ask: '여름 낮에 집이 비면 방 온도는 누가 맞출까요?',
+  },
+  hamster: {
+    name: '햄스터', ai: { name: /햄스터|hamster/i }, years: [1.5, 3], nocturnal: true,
+    does: { feed: '물과 먹이', clean: '집 치우기', play: '놀아 주기', check: '몸 살피기' },
+    life: f('1년 6개월~3년', 'hamLife'),
+    feed: f('물은 매일 갈아 줍니다. 먹이는 전용 사료가 기본이고, 하루 몇 번인지는 확인하지 못했습니다', 'hamHome', 'hamAvs'),
+    clean: f('더러운 곳은 매일, 전체 청소는 필요할 때', 'hamAvs'),
+    play: f(),
+    temp: f('18~26도', 'hamHome'),
+    cost: f(),
+    rules: [r('feed', evening), r('clean', evening)],
+    ask: '햄스터는 밤에 깨어 움직입니다. 집을 어느 방에 둘까요?',
+  },
+  budgie: {
+    name: '사랑앵무', ai: { name: /사랑앵무|사랑새|잉꼬|버저리가|버지|budg/i }, years: [5, 10],
+    does: { feed: '물과 먹이', clean: '새장 치우기', play: '새장 밖 놀이', check: '몸 살피기' },
+    life: f('5~10년', 'birdLife'),
+    feed: f('물과 그릇은 매일 갈고 씻습니다. 펠릿에 채소와 과일을 매일 조금 더합니다', 'birdFeed'),
+    clean: f('더러운 곳은 매일, 전체 청소는 필요할 때', 'birdAvs'),
+    play: f(),
+    temp: f('사람이 지내기 편한 온도. 창가와 에어컨 옆은 피합니다', 'birdHome'),
+    cost: f(),
+    rules: [r('feed', morning), r('clean', anytime)],
+    ask: '새장 밖으로 꺼내 줄 시간은 하루 중 언제가 좋을까요?',
+  },
+  guppy: {
+    name: '구피', ai: { name: /구피|guppy/i }, years: null,
+    does: { feed: '먹이 주기', clean: '물 갈기', play: '바라보기', check: '물 온도 보기' },
+    life: f(),
+    feed: f('매일. 남은 먹이는 건져 냅니다', 'fishMerck', 'fishUh'),
+    clean: f('물의 3분의 1쯤을 1~2주마다 갈고, 유리의 이끼는 매주 닦습니다', 'fishUh', 'fishMerck'),
+    check: f('물고기, 물 온도, 장비를 매일 봅니다', 'fishMerck'),
+    play: f(),
+    temp: f('물 온도 22~28도', 'fishUh'),
+    cost: f(),
+    rules: [r('feed', morning), r('check', evening), r('clean', anytime, { every: 7, first: 3 })],
+    ask: '새끼가 태어나 수가 늘면 어떻게 할까요?',
+  },
+  gecko: {
+    name: '레오파드게코', ai: { name: /레오파드 ?게코|레게|leopard gecko/i }, years: [10, 20],
+    does: { feed: '벌레 주기', clean: '물 갈고 치우기', play: '손에 올리기', check: '몸 살피기' },
+    life: f('10~20년', 'gecko'),
+    feed: f('다 자라면 이틀에 한 번 살아 있는 벌레. 한 살까지는 매일', 'gecko'),
+    clean: f('물, 배설물, 남은 먹이를 매일', 'gecko', 'reptileMerck'),
+    play: f(),
+    temp: f('24~30도, 몸을 데우는 자리는 32~34도, 밤에는 16~18도', 'gecko'),
+    cost: f(),
+    rules: [r('feed', evening, { every: 2 }), r('clean', anytime)],
+    ask: '살아 있는 벌레를 집에 두고 만질 수 있나요?',
+  },
+};
+export const FIELDS = [['life', '수명'], ['feed', '먹이'], ['clean', '청소'], ['play', '놀이'], ['check', '매일 살필 것'], ['temp', '온도'], ['cost', '한 달 비용']];

@@ -1,0 +1,302 @@
+import { ANIMALS } from './animals.js';
+import { PETS, ICONS, PROPS, dots } from './sprites.js';
+import { HOUR, TASKS, act, clock, isNight, minuteOfDay, newSave, parseSave, quickElapsed, state } from './game.js';
+
+const $ = (id) => document.getElementById(id);
+const KEY = 'week-pet:v1';
+const IDS = Object.keys(ANIMALS);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const picks = [...document.querySelectorAll('[data-pet]')];
+
+/* ---------- 저장 ---------- */
+let save = null, canStore = true;
+function read() {
+  try { return parseSave(localStorage.getItem(KEY), IDS); } catch (e) {
+    if (e.name === 'SecurityError') { blocked(); return save; }
+    // 망가진 기록은 지우지 않고 옆에 옮겨 둔다
+    try { localStorage.setItem(KEY + ':broken', localStorage.getItem(KEY)); localStorage.removeItem(KEY); } catch { blocked(); return save; }
+    notice('저장된 기록을 읽을 수 없어 새로 시작합니다. 망가진 기록은 이 브라우저에 따로 남겨 두었습니다.');
+    return null;
+  }
+}
+function write() {
+  try { localStorage.setItem(KEY, JSON.stringify(save)); canStore = true; } catch { blocked(); }
+}
+function blocked() {
+  if (canStore) notice('이 브라우저가 저장을 막고 있습니다. 창을 닫으면 기록이 사라집니다.');
+  canStore = false;
+}
+function notice(text) { $('notice').textContent = text; $('notice').hidden = !text; }
+
+/* ---------- 상태 ---------- */
+let quick = null; // {save, sec, last} 빨리 보기는 여기에만 있고 저장하지 않는다
+let pet = picks[0]?.dataset.pet ?? IDS[0], cursor = 0, message = '', messageUntil = 0, reaction = null, lastDue = '', reported = '';
+const current = () => quick?.save ?? save;
+const tz = () => new Date().getTimezoneOffset();
+
+function now() {
+  if (quick) return quick.save.start + quickElapsed(quick.sec);
+  const c = clock(save, Date.now());
+  save.offset = c.offset;
+  return c.now;
+}
+const timeText = (t, z) => {
+  const m = Math.floor(minuteOfDay(t, z)), h = Math.floor(m / 60);
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(m % 60).padStart(2, '0')}`;
+};
+const dayOf = (t, z) => `${'일월화수목금토'[new Date(t - z * 6e4).getUTCDay()]}요일`;
+const say = (text, ms = 2600) => { message = text; messageUntil = performance.now() + ms; };
+
+/* ---------- 소리 ---------- */
+let audio = null, sound = false;
+function beep(...notes) {
+  if (!sound) return;
+  audio ??= new AudioContext();
+  audio.resume();
+  notes.forEach((hz, i) => {
+    const at = audio.currentTime + i * 0.09, o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'square'; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.04, at); g.gain.setValueAtTime(0, at + 0.07);
+    o.connect(g).connect(audio.destination); o.start(at); o.stop(at + 0.08);
+  });
+}
+
+/* ---------- 도트 화면 ---------- */
+const canvas = $('lcd'), ctx = canvas.getContext('2d'), DOT = 6, COLS = 72, ROWS = 46;
+canvas.width = COLS * DOT; canvas.height = ROWS * DOT;
+function draw(art, x, y, { asleep = false, invert = false } = {}) {
+  ctx.fillStyle = invert ? '#a9b795' : '#1d2a1b';
+  for (const [dx, dy] of dots(art, asleep)) ctx.fillRect((x + dx) * DOT, (y + dy) * DOT, DOT - 1, DOT - 1);
+}
+function paint(view, t) {
+  ctx.fillStyle = '#a9b795'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const frame = still.matches ? 0 : Math.floor(performance.now() / 500) % 2;
+  if (!view) { // 알 고르기
+    draw(PETS.egg, 6 + (still.matches ? 0 : frame), 15);
+    draw(PETS[pet], 40, 15);
+    return;
+  }
+  const { s, st, animal } = view;
+  if (st.phase === 'live') TASKS.forEach((task, i) => {
+    const x = 5 + i * 18, on = i === cursor && st.phase === 'live';
+    if (on) { ctx.fillStyle = '#1d2a1b'; ctx.fillRect((x - 2) * DOT, 0, 13 * DOT - 1, 12 * DOT - 1); }
+    draw(ICONS[task], x, 1, { invert: on });
+    if (!on && st.due.some((d) => d.task === task)) { ctx.fillStyle = '#1d2a1b'; ctx.fillRect(x * DOT, 11 * DOT, 9 * DOT - 1, DOT - 1); }
+  });
+  if (st.phase === 'foster') { draw(ICONS.check, 31, 26); return; }
+  const night = isNight(t, s.tz), asleep = st.phase === 'live' && (animal.nocturnal ? !night && minuteOfDay(t, s.tz) < 17 * 60 : night);
+  const busy = reaction && performance.now() < reaction.until ? reaction.task : null;
+  draw(PETS[s.animal], 24, (busy === 'play' && frame ? 23 : 25) + (asleep || s.animal === 'gecko' ? 0 : frame), { asleep });
+  const due = (task) => st.due.some((d) => d.task === task);
+  if (busy === 'feed') draw(PROPS.full, 6, 40); else if (due('feed')) draw(PROPS.bowl, 6, 40);
+  if (due('clean')) { draw(PROPS.mess, 53, 40); draw(PROPS.mess, 62, 37); }
+  if (busy === 'play') draw(PROPS.ball, 58, frame ? 28 : 38);
+  if (busy === 'clean' || busy === 'check') { draw(PROPS.spark, 55, 18 + frame); draw(PROPS.spark, 11, 22 - frame); }
+  if (asleep) { draw(PROPS.zed, 53, 20 - frame); draw(PROPS.zed, 60, 15 + frame); }
+}
+
+/* ---------- 화면 글자 ---------- */
+function statusText(view, t) {
+  if (!view) return '하기를 누르면 알이 깨어나요';
+  const { s, st, animal } = view;
+  if (st.phase === 'done') return '일주일이 끝났어요. 아래에 통지표가 나왔어요';
+  if (st.phase === 'foster') return '임시 보호자에게 갔어요. 거기서 잘 지내요';
+  if (performance.now() < messageUntil) return message;
+  if (!quick && view.frozen) return '시계가 뒤로 가서, 시간이 맞을 때까지 기다려요';
+  if (st.due.length) return `지금 할 일: ${[...new Set(st.due.map((d) => animal.does[d.task]))].join(', ')}`;
+  const next = st.list.find((x) => x.status === 'later');
+  if (isNight(t, s.tz)) return animal.nocturnal ? '밤에 혼자 놀아요. 깨어 있지 않아도 돼요' : '자고 있어요. 아침 7시까지 부르지 않아요';
+  return next ? `다음: ${timeText(next.from, s.tz)} ${animal.does[next.task]}` : '남은 돌봄이 없어요';
+}
+function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+
+function tick() {
+  if (quick) {
+    const p = performance.now();
+    if (!document.hidden) quick.sec += Math.min(1, (p - quick.last) / 1000); // 다른 탭에 가 있으면 멈춘다
+    quick.last = p;
+  }
+  const s = current();
+  let view = null, t = 0;
+  if (s) {
+    t = now();
+    const animal = ANIMALS[s.animal];
+    view = { s, st: state(s, animal.rules, t), animal, frozen: !quick && s.seen - (Date.now() + s.offset) > 6e4 };
+    const dueKey = view.st.due.map((d) => d.task + d.from).join();
+    if (dueKey !== lastDue) {
+      const fresh = view.st.due.find((d) => !lastDue.includes(d.task + d.from));
+      const left = view.st.due[0];
+      if (fresh) { cursor = TASKS.indexOf(fresh.task); beep(880, 1175); }
+      else if (left && !view.st.due.some((d) => d.task === TASKS[cursor])) cursor = TASKS.indexOf(left.task); // 하나를 하면 다음 할 일로
+      lastDue = dueKey;
+    }
+    if (view.st.phase !== 'live') report(view);
+  }
+  paint(view, t);
+  document.body.dataset.phase = view?.st.phase ?? 'pick';
+  setText($('when'), view ? `${view.st.day}일째 ${view.st.phase === 'live' ? timeText(t, s.tz) : ''}` : '누구를 깨울까요?');
+  setText($('mode'), quick ? `빨리 보기 ${Math.max(0, Math.ceil(120 - quick.sec))}초` : '');
+  setText($('status'), statusText(view, t));
+  const label = view ? `${view.animal.name} 도트 그림${view.st.phase === 'live' ? `. 고른 일: ${view.animal.does[TASKS[cursor]]}` : ''}` : `알과 ${ANIMALS[pet].name} 도트 그림`;
+  if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
+  setText($('picked'), view ? (view.st.phase === 'live' ? view.animal.does[TASKS[cursor]] : '') : ANIMALS[pet].name);
+}
+
+/* ---------- 단추 세 개 ---------- */
+function choose(id) {
+  pet = id;
+  for (const b of picks) b.setAttribute('aria-pressed', b.dataset.pet === id);
+}
+function step(d) { const i = picks.findIndex((b) => b.dataset.pet === pet); choose(picks.at((i + d) % picks.length).dataset.pet); }
+
+function start(fast) {
+  $('report').hidden = true; reported = ''; lastDue = ''; cursor = 0; $('away').hidden = true;
+  if (fast) {
+    const z = tz(), t = Date.now(), seven = t - minuteOfDay(t, z) * 6e4 + 7 * HOUR;
+    quick = { save: newSave(pet, seven, z), sec: 0, last: performance.now() };
+  } else { quick = null; save = newSave(pet, Date.now(), tz()); write(); }
+  say(`알이 깨어났어요. ${ANIMALS[pet].name}예요`);
+  beep(523, 659, 784, 1047);
+  refreshControls(); tick();
+}
+function press(which) {
+  const s = current();
+  if (!s) { which === 'do' ? start(false) : step(which === 'pick' ? 1 : -1); beep(660); return tick(); }
+  if (!quick) { const other = canStore ? read() : null; if (other) save = other; else if (canStore) { save = null; refreshControls(); return tick(); } } // 다른 창에서 한 일을 먼저 읽는다
+  const active = current(), animal = ANIMALS[active.animal], t = now(), st = state(active, animal.rules, t);
+  if (st.phase !== 'live') { if (which === 'do') $('report').scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); return tick(); }
+  if (which === 'pick') { cursor = (cursor + 1) % 4; messageUntil = 0; beep(660); }
+  if (which === 'stop') { messageUntil = 0; reaction = null; cursor = Math.max(0, TASKS.indexOf(st.due[0]?.task)); beep(440); }
+  if (which === 'do') {
+    const task = TASKS[cursor], night = isNight(t, active.tz);
+    if (night) say(animal.nocturnal ? '오늘 할 일은 끝났어요. 저녁 5시에 만나요' : '쉿, 자고 있어요. 아침 7시에 만나요');
+    else if (act(active, animal.rules, task, t)) { say(`${animal.does[task]}, 했어요`); reaction = { task, until: performance.now() + 2200 }; beep(784, 988, 1319); }
+    else {
+      const next = state(active, animal.rules, t).list.find((x) => x.task === task && x.status === 'later');
+      const fact = animal[task]?.text;
+      say(next ? `지금은 괜찮아요. 다음은 ${dayOf(next.from, active.tz)} ${timeText(next.from, active.tz)}`
+        : task === 'check' ? (animal.temp.text ? `잘 있어요. 알맞은 온도: ${animal.temp.text}` : '밥을 남기거나 기운이 없으면 병원에 물어보세요')
+        : fact ? '이번 주에 할 일은 다 했어요' : '좋아해요. 며칠마다 할지는 자료를 못 찾아 세지 않아요', 4200);
+      reaction = { task, until: performance.now() + 1800 }; beep(523);
+    }
+    if (!quick) { save.seen = t; write(); }
+  }
+  tick();
+}
+
+/* ---------- 창을 닫은 동안 ---------- */
+function away() {
+  if (quick || !save) return;
+  const from = save.seen, t = now(), animal = ANIMALS[save.animal], st = state(save, animal.rules, t);
+  if (t - from >= HOUR && from < st.end) {
+    const hours = Math.floor((Math.min(t, st.end) - from) / HOUR);
+    const gone = st.missed.filter((x) => x.to > from);
+    const lines = gone.map((x) => `${dayOf(x.from, save.tz)} ${timeText(x.from, save.tz)}부터 ${timeText(x.to, save.tz)}까지, ${animal.does[x.task]}: 지나갔어요`);
+    if (st.due.length) lines.push(`지금 할 수 있어요: ${st.due.map((x) => animal.does[x.task]).join(', ')}`);
+    $('away-title').textContent = `창을 닫은 ${hours >= 24 ? `${Math.floor(hours / 24)}일 ${hours % 24}시간` : `${hours}시간`} 동안`;
+    $('away-list').replaceChildren(...(lines.length ? lines : ['지나간 돌봄이 없어요. 편히 쉬고 있었어요.']).map((x) => Object.assign(document.createElement('li'), { textContent: x })));
+    $('away').hidden = false;
+  }
+  save.seen = Math.max(save.seen, t); write();
+}
+
+/* ---------- 통지표 ---------- */
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+const years = ([a, b], add = 0) => (a === b ? `${Math.round((a + add) * 10) / 10}` : `${a + add}~${b + add}`);
+const won = (n) => (n >= 1e4 ? `${Math.round(n / 1e4).toLocaleString('ko')}만 원` : `${n.toLocaleString('ko')}원`);
+
+function questions(st, animal) {
+  const worst = TASKS.map((task) => [task, st.missed.filter((x) => x.task === task).length]).sort((a, b) => b[1] - a[1])[0];
+  return [
+    worst[1] ? `이번 주에 가장 많이 빠뜨린 일은 ‘${animal.does[worst[0]]}’입니다. 이 일은 누가 맡으면 될까요?` : '이번 주처럼 매일 하려면 누가 어떤 일을 맡을까요?',
+    animal.ask,
+    animal.years ? `${animal.name}와 ${years(animal.years)}년을 삽니다. 가족이 집을 비우는 명절과 여행에는 누가 돌볼까요?` : '가족이 집을 비우는 명절과 여행에는 누가 돌볼까요?',
+  ];
+}
+function report({ s, st, animal }) {
+  const id = `${s.start}${s.animal}${!!quick}`;
+  if (reported === id) return;
+  reported = id;
+  const total = st.kept.length + st.missed.length;
+  $('report-kind').textContent = quick ? '빨리 보기로 만든 통지표입니다. 저장하지 않습니다.' : '';
+  $('report-name').textContent = animal.name;
+  $('report-end').textContent = st.phase === 'foster'
+    ? `${st.day}일째에 임시 보호자에게 갔어요. 이틀 동안 돌볼 사람이 없었기 때문이고, 동물은 잘 지냅니다. 지금 집에 돌볼 시간이 있는지 알게 된 것도 이번 주의 답입니다.`
+    : `7일을 채웠습니다. 돌봄 ${total}번 가운데 ${st.kept.length}번을 지켰습니다.`;
+  const rowsFor = TASKS.map((task) => {
+    const all = st.list.filter((x) => x.task === task), kept = all.filter((x) => x.status === 'kept').length, missed = all.filter((x) => x.status === 'missed').length;
+    const tr = el('tr', '');
+    tr.append(el('th', animal.does[task], { scope: 'row' }));
+    if (all.length) tr.append(el('td', `${kept}번`), el('td', `${missed}번`)); else tr.append(el('td', '주기 자료를 못 찾아 세지 않음', { colSpan: 2 }));
+    return tr;
+  });
+  $('report-rows').replaceChildren(...rowsFor);
+  const age = () => {
+    const a = Number($('age').value);
+    $('report-years').textContent = animal.years
+      ? `평균 수명까지 약 ${years(animal.years)}년 남았습니다. 지금 ${a}살인 아이는 그때 ${years(animal.years.map(Math.round), a)}살이 됩니다.`
+      : `${animal.name}의 수명은 믿을 자료를 찾지 못했습니다. 데려오기 전에 수의사에게 물어보세요.`;
+  };
+  $('age').onchange = age; age();
+  $('report-cost').textContent = animal.won
+    ? `한 달 ${animal.cost.text}. 2025년 조사의 평균이고, 범위는 발표되지 않았습니다. ${years(animal.years)}년이면 약 ${won(animal.won * 12 * animal.years[0])}입니다.`
+    : `${animal.name}만 따로 조사한 비용은 찾지 못했습니다. 먹이, 집, 병원비를 가게와 동물병원에 물어 적어 보세요.`;
+  $('report-questions').replaceChildren(...questions(st, animal).map((q) => el('li', q)));
+  $('report-care').href = `${s.animal}/`;
+  $('share').onclick = () => share(s, st, animal);
+  $('share-note').textContent = '';
+  $('report').hidden = false;
+  beep(523, 784, 1047);
+}
+async function share(s, st, animal) {
+  const text = [`${animal.name} 일주일 통지표${quick ? ' (빨리 보기)' : ''}`,
+    st.phase === 'foster' ? `${st.day}일째에 임시 보호자에게 갔어요.` : `돌봄 ${st.kept.length + st.missed.length}번 가운데 ${st.kept.length}번을 지켰어요.`,
+    $('report-years').textContent, '', '함께 정할 질문', ...questions(st, animal).map((q, i) => `${i + 1}. ${q}`), '', new URL(`${s.animal}/`, location.href).href].join('\n');
+  try {
+    if (navigator.share) await navigator.share({ title: '일주일만 키워 봐', text });
+    else { await navigator.clipboard.writeText(text); $('share-note').textContent = '통지표를 복사했습니다. 가족 대화방에 붙여 넣으세요.'; }
+  } catch (e) {
+    if (e.name !== 'AbortError') $('share-note').textContent = '공유하지 못했습니다. 이 화면을 캡처해 보내 주세요.';
+  }
+}
+
+/* ---------- 그 밖의 단추 ---------- */
+function refreshControls() {
+  const real = save && !quick;
+  $('quick').hidden = !!quick; $('quick-end').hidden = !quick; $('reset').hidden = !real;
+  $('names').hidden = !!current();
+}
+document.querySelectorAll('[data-press]').forEach((b) => b.addEventListener('click', () => press(b.dataset.press)));
+picks.forEach((b) => b.addEventListener('click', () => { choose(b.dataset.pet); beep(660); tick(); }));
+$('quick').onclick = () => { if (save) pet = save.animal; start(true); $('device').scrollIntoView({ block: 'nearest' }); };
+$('quick-end').onclick = () => { quick = null; reported = ''; lastDue = ''; messageUntil = 0; $('report').hidden = true; refreshControls(); tick(); };
+$('reset').onclick = () => {
+  if (!confirm('지금 기록을 지우고 처음부터 할까요?')) return;
+  save = null; reported = ''; lastDue = ''; try { localStorage.removeItem(KEY); } catch { /* 저장이 막힌 브라우저 */ }
+  $('report').hidden = true; $('away').hidden = true; refreshControls(); tick();
+};
+$('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); $('sound').textContent = sound ? '소리 끄기' : '소리 켜기'; beep(880); };
+addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = read(); reported = ''; refreshControls(); tick(); } });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (save) { save.seen = Math.max(save.seen, clock(save, Date.now()).now); write(); } } else { away(); checkWeek(); }
+});
+
+/* ---------- 새 측정 주 확인: 창을 일주일 열어 둘 수 있다 ---------- */
+async function checkWeek() {
+  const box = $('week-state'), shown = box.dataset.week;
+  const slow = setTimeout(() => { box.textContent = '새 측정이 나왔는지 확인하는데 연결이 느립니다. 게임은 그대로 할 수 있습니다.'; }, 4000);
+  try {
+    const res = await fetch('week.json', { cache: 'no-cache', signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(res.status);
+    const data = await res.json();
+    box.textContent = data?.week && data.week !== shown ? '새 측정 주 자료가 나왔습니다. 새로 고침하면 보입니다.' : '';
+  } catch { box.textContent = shown ? '새 측정이 나왔는지 확인하지 못했습니다. 위 숫자는 적힌 주의 자료입니다.' : ''; } finally { clearTimeout(slow); }
+}
+
+/* ---------- 시작 ---------- */
+save = read();
+if (canStore) { try { localStorage.setItem(KEY + ':t', '1'); localStorage.removeItem(KEY + ':t'); } catch { blocked(); } }
+const params = new URLSearchParams(location.search), wanted = params.get('pet');
+choose(picks.some((b) => b.dataset.pet === wanted) ? wanted : pet);
+if (save) away();
+refreshControls(); tick(); setInterval(tick, 125); checkWeek();
