@@ -6,6 +6,50 @@
   "amount": 0,
   "cost": 11
  },
+ "models": [
+  {
+   "name": "Claude Haiku 5.5",
+   "answers": 12,
+   "life": 1,
+   "amount": 0,
+   "cost": 4
+  },
+  {
+   "name": "Gemini 3.5 Flash-Lite",
+   "answers": 12,
+   "life": 1,
+   "amount": 0,
+   "cost": 2
+  },
+  {
+   "name": "Google AI Overviews",
+   "answers": 12,
+   "life": 1,
+   "amount": 0,
+   "cost": 2
+  },
+  {
+   "name": "GPT-6 Luna",
+   "answers": 12,
+   "life": 0,
+   "amount": 0,
+   "cost": 0
+  },
+  {
+   "name": "Naver AI Briefing",
+   "answers": 12,
+   "life": 0,
+   "amount": 0,
+   "cost": 2
+  },
+  {
+   "name": "Naver AI Tab",
+   "answers": 12,
+   "life": 0,
+   "amount": 0,
+   "cost": 1
+  }
+ ],
  "topics": [
   {
    "key": "animals-dogs",

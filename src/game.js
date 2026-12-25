@@ -3,9 +3,14 @@ export const HOUR = 36e5, DAY = 24 * HOUR, WEEK = 7 * DAY;
 export const GONE = 2 * DAY; // 이만큼 아무 돌봄이 없으면 임시 보호자에게 간다
 const GRACE = 2 * HOUR; // 시작이나 끝에 걸려 이보다 짧게 남은 돌봄은 세지 않는다
 export const TASKS = ['feed', 'clean', 'play', 'check'];
+export const DECISIONS = ['데려오기', '더 생각하기', '다른 동물 해보기'];
 
 // tz는 시작할 때의 getTimezoneOffset() 값. 여행을 가도 동물의 하루는 바뀌지 않는다.
 export const minuteOfDay = (t, tz) => ((((t - tz * 6e4) % DAY) + DAY) % DAY) / 6e4;
+export const timeText = (t, tz) => {
+  const m = Math.floor(minuteOfDay(t, tz)), h = Math.floor(m / 60);
+  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(m % 60).padStart(2, '0')}`;
+};
 export const isNight = (t, tz) => { const h = minuteOfDay(t, tz) / 60; return h >= 22 || h < 7; };
 
 export const newSave = (animal, now, tz) => ({ v: 1, animal, start: now, tz, seen: now, offset: 0, actions: [] });
@@ -20,6 +25,14 @@ export function parseSave(raw, ids) {
     s.actions.every((a) => Array.isArray(a) && num(a[0]) && a[0] >= s.start && a[0] <= s.seen && TASKS.includes(a[1]));
   if (!ok) throw new Error('저장 기록의 모양이 맞지 않습니다');
   return s;
+}
+
+/** 가족 약속표를 읽는다. 성한 것만 남긴다. */
+export function parsePromises(raw, ids) {
+  let list; try { list = JSON.parse(raw); } catch { return []; }
+  const text = (x) => typeof x === 'string';
+  return Array.isArray(list) ? list.filter((p) => p && text(p.id) && ids.includes(p.animal) && Number.isFinite(p.made) && text(p.result) && text(p.years) &&
+    ['', ...DECISIONS].includes(p.decision) && Array.isArray(p.qa) && p.qa.every((x) => Array.isArray(x) && x.length === 2 && x.every(text))) : [];
 }
 
 /**

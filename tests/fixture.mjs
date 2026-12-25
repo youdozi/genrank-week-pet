@@ -17,7 +17,7 @@ const question = (slug) => ({ id: slug, slug, text: `[시험용] ${slug} 질문`
 const TEXT = ['시험용 답. 수명은 보통 5~10년 정도입니다.', '시험용 답. 수명이 짧은 편이고 미용비가 듭니다.', '시험용 답. 한 달 3만 원쯤 듭니다. 비용을 확인하세요.',
   '시험용 답. 2026년 인기 순위입니다.', '시험용 답. [1]\n\n[1] [[종류] 수명 10년 사는 동물 비용 5만원](https://example.test/a)', '시험용 답.'];
 const result = (slug, week) => ({
-  question: question(slug), week_start: week, methodology_version: 1, models: MODELS, cells_4w: [], entities: NAMES[slug].map(entity),
+  question: question(slug), week_start: week, methodology_version: 1, models: MODELS.map((model_id) => ({ model_id, name: `[시험용] ${model_id}` })), cells_4w: [], entities: NAMES[slug].map(entity),
   responses: MODELS.map((model_id, m) => ({
     model_id, measured_at: `${week}T00:00:00Z`, week_start: week, route: 'api', search_location: 'KR', status: m === 5 && slug === 'animals-dogs-q2' ? 'empty' : 'ok', response_text: TEXT[m],
     entities: NAMES[slug].filter((_, i) => i <= m + 3).map((name, i) => ({ ...entity(name), rank: i + 1, role: 'answer' })), citations: [],

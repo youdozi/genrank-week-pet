@@ -373,3 +373,4 @@ export function dots(art, asleep = false) {
   const on = asleep ? '#l' : '#e';
   return rows(art).flatMap((r, y) => [...r].flatMap((c, x) => (on.includes(c) ? [[x, y]] : [])));
 }
+export const svgPath = (list) => list.map(([x, y]) => `M${x} ${y}h.86v.86h-.86z`).join('');

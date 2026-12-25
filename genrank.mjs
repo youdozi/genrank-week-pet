@@ -78,8 +78,9 @@ const counts = (list) => {
  * 개와 고양이는 카테고리 전체가 한 묶음, 나머지는 질문 하나가 한 묶음이다.
  */
 export function summarize(raw) {
-  const animals = {}, topics = [], others = [], all = [];
+  const animals = {}, topics = [], others = [], all = [], names = {};
   for (const cat of raw.categories.filter(isPetKey)) {
+    for (const m of cat.results.flatMap((r) => r.models)) names[m.model_id] = m.name;
     const responses = cat.results.filter((r) => r.week_start === raw.week)
       .flatMap((r) => r.responses.filter((x) => x.status === 'ok' && x.week_start === raw.week).map((x) => ({ ...x, q: r.question })));
     all.push(...responses);
@@ -108,7 +109,9 @@ export function summarize(raw) {
     }
     if (!whole) others.push(...ranked.filter((e) => !used.has(e.id)).slice(0, 5).map((e) => e.name));
   }
-  return { week: raw.week, total: counts(all), topics, animals, others: others.slice(0, 6) };
+  // AI마다 센 답. 이름 순서로 두어 순위처럼 보이지 않게 한다
+  const models = Object.keys(names).map((id) => ({ name: names[id], ...counts(all.filter((x) => x.model_id === id)) })).filter((m) => m.answers).sort((a, b) => a.name.localeCompare(b.name, 'en'));
+  return { week: raw.week, total: counts(all), models, topics, animals, others: others.slice(0, 6) };
 }
 
 const readJson = async (file) => { try { return JSON.parse(await readFile(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return null; throw e; } };

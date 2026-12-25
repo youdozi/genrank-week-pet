@@ -1,9 +1,10 @@
 import { ANIMALS, FIELDS } from './animals.js';
-import { PETS, ICONS, PROPS, dots } from './sprites.js';
-import { HOUR, TASKS, act, clock, isNight, minuteOfDay, newSave, parseSave, quickElapsed, state } from './game.js';
+import { PETS, ICONS, PROPS, dots, svgPath } from './sprites.js';
+import { DAY, HOUR, TASKS, act, clock, isNight, minuteOfDay, newSave, parsePromises, parseSave, quickElapsed, state, timeText } from './game.js';
+import { careEvents, ics } from './calendar.js';
 
 const $ = (id) => document.getElementById(id);
-const KEY = 'week-pet:v1';
+const KEY = 'week-pet:v1', PROMISES = 'week-pet:promises';
 const IDS = Object.keys(ANIMALS);
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const picks = [...document.querySelectorAll('[data-pet]')];
@@ -40,10 +41,6 @@ function now() {
   save.offset = c.offset;
   return c.now;
 }
-const timeText = (t, z) => {
-  const m = Math.floor(minuteOfDay(t, z)), h = Math.floor(m / 60);
-  return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(m % 60).padStart(2, '0')}`;
-};
 const dayOf = (t, z) => `${'일월화수목금토'[new Date(t - z * 6e4).getUTCDay()]}요일`;
 const say = (text, ms = 2600) => { message = text; messageUntil = performance.now() + ms; };
 
@@ -161,6 +158,7 @@ function tick() {
     }
     if (view.st.phase !== 'live') report(view);
   }
+  today(view, t);
   paint(view, t);
   document.body.dataset.phase = view?.st.phase ?? 'pick';
   document.body.toggleAttribute('data-due', !!view?.st.due.length && view.st.phase === 'live');
@@ -171,6 +169,45 @@ function tick() {
   if (canvas.getAttribute('aria-label') !== label) canvas.setAttribute('aria-label', label);
   setText($('picked'), view ? (view.st.phase === 'live' ? view.animal.does[TASKS[cursor]] : '') : ANIMALS[pet].name);
 }
+
+/* ---------- 진행 중이면 맨 위에: 며칠째, 지금 할 일, 오늘의 돌봄 ---------- */
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
+const dayNo = (t, z) => Math.floor((t - z * 6e4) / DAY);
+let shownToday = '';
+function today(view, t) {
+  const on = !!view && !quick;
+  document.body.toggleAttribute('data-going', on);
+  $('today').hidden = !on;
+  if (!on) { $('calendar').hidden = true; $('calendar-note').textContent = shownToday = ''; return; }
+  const { s, st, animal } = view, z = s.tz, live = st.phase === 'live';
+  const list = live ? st.list.filter((x) => dayNo(x.from, z) === dayNo(t, z)) : [];
+  const next = live && st.list.find((x) => x.status === 'later'), left = live ? careEvents(s, animal, t).length : 0;
+  const key = JSON.stringify([s.start, s.animal, st.phase, st.day, list, next, left]);
+  if (key === shownToday) return;
+  shownToday = key;
+  const day = (x) => ['오늘', '내일'][dayNo(x, z) - dayNo(t, z)] ?? dayOf(x, z), names = (a) => a.map((x) => animal.does[x.task]).join(', ');
+  $('today-title').textContent = live ? `${animal.name}, ${st.day}일째` : st.phase === 'done' ? `${animal.name}, 7일을 채웠어요` : `${animal.name}, 임시 보호자에게 갔어요`;
+  $('today-now').replaceChildren(...(!live ? [el('a', '통지표 보고 함께 정하기', { href: '#report', className: 'go' })]
+    : st.due.length ? [el('small', '지금 할 일'), ...st.due.map((x, i) => el('b', animal.does[x.task] + (i < st.due.length - 1 ? ',' : ''))), el('span', `${timeText(Math.min(...st.due.map((x) => x.to)), z)}까지`)]
+    : next ? [el('small', '다음 돌봄'), el('b', `${day(next.from)} ${timeText(next.from, z)}`), el('span', names(st.list.filter((x) => x.from === next.from)))] : [el('b', '남은 돌봄이 없어요')]));
+  const word = { kept: '했어요', missed: '지나갔어요', due: '지금' };
+  $('today-list').replaceChildren(...list.map((x) => {
+    const li = el('li', '', { className: x.status });
+    li.append(el('b', animal.does[x.task]), el('span', `${timeText(x.from, z)}~${timeText(x.to, z)}`.replaceAll(':00', '시')), el('em', word[x.status] ?? '이따가'));
+    return li;
+  }));
+  $('today-end').textContent = live ? `통지표 ${dayOf(st.end, z)} ${timeText(st.end, z)}` : '';
+  $('calendar').hidden = !left; $('calendar').textContent = `남은 돌봄 알림 ${left}개를 달력에 넣기`;
+  if (!left) $('calendar-note').textContent = '';
+}
+/** 달력 파일을 이 브라우저에서 만들어 내려받는다. */
+function saveCalendar(name, events, note) {
+  const href = URL.createObjectURL(new Blob([ics(events, Date.now(), location.origin + location.pathname)], { type: 'text/calendar;charset=utf-8' }));
+  el('a', '', { href, download: `${name}.ics` }).click();
+  setTimeout(() => URL.revokeObjectURL(href), 6e4);
+  note.textContent = '받은 파일을 열어 달력에 추가하세요. 게임에서 먼저 돌봤거나 처음부터 다시 해도 달력의 알림은 그대로 남습니다.';
+}
+$('calendar').onclick = () => { const s = save, animal = ANIMALS[s.animal]; saveCalendar(`${animal.name} 돌봄 알림`, careEvents(s, animal, now()), $('calendar-note')); };
 
 /* ---------- 단추 세 개 ---------- */
 function choose(id) {
@@ -237,7 +274,6 @@ function away() {
 }
 
 /* ---------- 통지표 ---------- */
-const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text, ...props });
 const years = ([a, b], add = 0) => (a === b ? `${Math.round((a + add) * 10) / 10}` : `${a + add}~${b + add}`);
 const won = (n) => (n >= 1e4 ? `${Math.round(n / 1e4).toLocaleString('ko')}만 원` : `${n.toLocaleString('ko')}원`);
 
@@ -254,7 +290,7 @@ function report({ s, st, animal }) {
   if (reported === id) return;
   reported = id;
   const total = st.kept.length + st.missed.length;
-  $('report-kind').textContent = quick ? '빨리 보기로 만든 통지표입니다. 저장하지 않습니다.' : '';
+  $('report-kind').textContent = quick ? '빨리 보기로 만든 통지표입니다. 돌봄 기록은 저장하지 않습니다.' : '';
   $('report-name').textContent = animal.name;
   $('report-end').textContent = st.phase === 'foster'
     ? `${st.day}일째에 임시 보호자에게 갔어요. 이틀 동안 돌볼 사람이 없었기 때문이고, 동물은 잘 지냅니다. 지금 집에 돌볼 시간이 있는지 알게 된 것도 이번 주의 답입니다.`
@@ -276,11 +312,22 @@ function report({ s, st, animal }) {
       ? `평균 수명까지 ${animal.upto ? `길면 ${animal.years[1]}` : `약 ${years(animal.years)}`}년 남았습니다. 지금 ${a}살인 아이는 그때 ${years(animal.years.map(Math.round), a)}살이 됩니다.`
       : `${animal.name}의 수명은 믿을 자료를 찾지 못했습니다. 데려오기 전에 수의사에게 물어보세요.`;
   };
-  $('age').onchange = age; age();
+  $('age').onchange = () => { age(); if (promiseOf(id)) keep(); }; age();
   $('report-cost').textContent = animal.won
     ? `한 달 ${animal.cost.text}. 2025년 조사의 평균이고, 범위는 발표되지 않았습니다. ${years(animal.years)}년이면 약 ${won(animal.won * 12 * animal.years[0])}입니다.`
     : `${animal.name}만 따로 조사한 비용은 찾지 못했습니다. 먹이, 집, 병원비를 가게와 동물병원에 물어 적어 보세요.`;
-  $('report-questions').replaceChildren(...questions(st, animal).map((q) => el('li', q)));
+  const old = promiseOf(id), asked = questions(st, animal);
+  const boxes = asked.map((q, i) => el('textarea', '', { value: old?.qa[i]?.[1] ?? '', rows: 2, maxLength: 200, placeholder: '우리 가족의 답', oninput: () => keep() }));
+  $('report-questions').replaceChildren(...asked.map((q, i) => { const li = el('li', ''), label = el('label', q); label.append(boxes[i]); li.append(label); return li; }));
+  /** 답을 쓰는 대로 저장한다. 결정을 누르면 약속표로 보인다. */
+  const keep = (decision = promiseOf(id)?.decision ?? '') => {
+    keepPromise({ id, animal: s.animal, made: Date.now(), quick: !!quick, decision, years: $('report-years').textContent, qa: asked.map((q, i) => [q, boxes[i].value.trim()]),
+      result: st.phase === 'foster' ? `${st.day}일째에 임시 보호자에게 갔어요.` : `돌봄 ${total}번 가운데 ${st.kept.length}번을 지켰어요.` });
+    pressDecision(decision);
+  };
+  const pressDecision = (d) => document.querySelectorAll('[data-decide]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.decide === d));
+  document.querySelectorAll('[data-decide]').forEach((b) => { b.onclick = () => { keep(b.dataset.decide); showPromise(id); }; });
+  pressDecision(old?.decision);
   $('report-care').href = `${s.animal}/`;
   $('share').onclick = () => share(s, st, animal);
   $('share-note').textContent = '';
@@ -292,12 +339,70 @@ async function share(s, st, animal) {
   const text = [`${animal.name} 일주일 통지표${quick ? ' (빨리 보기)' : ''}`,
     st.phase === 'foster' ? `${st.day}일째에 임시 보호자에게 갔어요.` : `돌봄 ${st.kept.length + st.missed.length}번 가운데 ${st.kept.length}번을 지켰어요.`,
     $('report-years').textContent, '', '함께 정할 질문', ...questions(st, animal).map((q, i) => `${i + 1}. ${q}`), '', new URL(`${s.animal}/`, location.href).href].join('\n');
+  send(text, $('share-note'));
+}
+async function send(text, note) {
   try {
     if (navigator.share) await navigator.share({ title: '일주일만 키워 봐', text });
-    else { await navigator.clipboard.writeText(text); $('share-note').textContent = '통지표를 복사했습니다. 가족 대화방에 붙여 넣으세요.'; }
+    else { await navigator.clipboard.writeText(text); note.textContent = '복사했습니다. 가족 대화방에 붙여 넣으세요.'; }
   } catch (e) {
-    if (e.name !== 'AbortError') $('share-note').textContent = '공유하지 못했습니다. 이 화면을 캡처해 보내 주세요.';
+    if (e.name !== 'AbortError') note.textContent = '공유하지 못했습니다. 이 화면을 캡처해 보내 주세요.';
   }
+}
+
+/* ---------- 가족 약속표: 돌봄 기록과 따로 저장한다 ---------- */
+let promises = [];
+function readPromises() { if (canStore) try { promises = parsePromises(localStorage.getItem(PROMISES), IDS); } catch { blocked(); } return promises; }
+function writePromises(list) { promises = list; try { localStorage.setItem(PROMISES, JSON.stringify(list)); } catch { blocked(); } showPromises(); }
+const promiseOf = (id) => readPromises().find((p) => p.id === id);
+const keepPromise = (p) => writePromises([p, ...readPromises().filter((x) => x.id !== p.id)]);
+/** 정하지 않은 채 떠난 통지표의 답은 남기지 않는다. */
+const dropDrafts = (left) => writePromises(readPromises().filter((p) => p.decision || !left(p)));
+const dateText = (t) => new Date(t).toLocaleDateString('ko-KR', { year: 'numeric', month: 'long', day: 'numeric' });
+
+/** 결정마다 이어서 할 일. 새 조언을 만들지 않고, 비운 답과 돌봄 자료에서만 고른다. */
+function steps(p, note) {
+  const animal = ANIMALS[p.animal], blank = p.qa.filter(([, a]) => !a).length, out = [];
+  const missing = FIELDS.filter(([k]) => animal[k] && !animal[k].text).map(([, name]) => name);
+  const care = el('a', `${animal.name} 돌봄 자료 다시 읽기`, { href: `${p.animal}/` });
+  if (p.decision === '다른 동물 해보기') return [el('button', '다른 동물 고르러 가기', { type: 'button', onclick: () => another(p.animal) })];
+  if (blank) out.push(el('span', `아직 답이 빈 질문 ${blank}개를 함께 정하기`));
+  if (p.decision === '더 생각하기') {
+    return [...out, care, el('button', '일주일 뒤 저녁 7시에 다시 이야기하기, 달력에 넣기', { type: 'button', onclick: () => {
+      const at = new Date(p.made); at.setDate(at.getDate() + 7); at.setHours(19, 0, 0, 0);
+      saveCalendar('다시 이야기하기', [{ uid: `talk-${p.id}`, at: at.getTime(), title: `${animal.name} 이야기 다시 하기`, text: p.qa.map(([q]) => q).join('\n') }], note);
+    } })];
+  }
+  if (missing.length) out.push(el('span', `자료에서 확인하지 못한 것을 동물병원에 물어보기: ${missing.join(', ')}`));
+  return [...out, care, el('a', '입양 정보 보기 (국가동물보호정보시스템)', { href: 'https://www.animal.go.kr/' })];
+}
+function promiseCard(p) {
+  const card = el('article', '', { className: 'promise' }), name = ANIMALS[p.animal].name, note = el('p', '', { className: 'small' }), next = el('ul', '', { className: 'steps' }), qa = el('dl', ''), foot = el('div', '', { className: 'next' });
+  note.setAttribute('role', 'status'); card.dataset.id = p.id;
+  const face = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), dot = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  face.setAttribute('viewBox', '0 0 24 21'); face.setAttribute('aria-hidden', 'true'); dot.setAttribute('d', svgPath(dots(PETS[p.animal]))); face.append(dot);
+  p.qa.forEach(([q, a]) => qa.append(el('dt', q), el('dd', a || '아직 정하지 않았어요')));
+  steps(p, note).forEach((x) => { const li = el('li', ''); li.append(x); next.append(li); });
+  const text = [`가족 약속표: ${name}`, `우리의 결정: ${p.decision}`, p.result, p.years, '', ...p.qa.flatMap(([q, a]) => [q, `→ ${a || '아직 정하지 않았어요'}`]), '', new URL(`${p.animal}/`, location.href).href].join('\n');
+  const print = () => { document.body.classList.add('print-one'); card.classList.add('printing'); addEventListener('afterprint', () => { document.body.classList.remove('print-one'); card.classList.remove('printing'); }, { once: true }); window.print(); };
+  foot.append(el('button', '보내기', { type: 'button', onclick: () => send(text, note) }), el('button', '인쇄', { type: 'button', onclick: print }),
+    el('button', '지우기', { type: 'button', onclick: () => { if (confirm('이 약속표를 지울까요?')) { writePromises(readPromises().filter((x) => x.id !== p.id)); document.querySelectorAll('[data-decide]').forEach((b) => b.setAttribute('aria-pressed', 'false')); } } }));
+  card.append(face, el('p', `${name} 가족 약속표`, { className: 'who' }), el('p', p.decision, { className: 'decision' }), el('p', `${dateText(p.made)}${p.quick ? ', 2분 빨리 보기로 해 봄' : ''}. ${p.result} ${p.years}`), qa, el('p', '이어서 할 일', { className: 'then' }), next, foot, note);
+  return card;
+}
+function showPromises() {
+  const list = readPromises().filter((p) => p.decision);
+  $('promises').hidden = !list.length;
+  $('promise-list').replaceChildren(...list.map(promiseCard));
+}
+function showPromise(id) { document.querySelector(`.promise[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' }); }
+/** 다른 동물 고르기 화면으로. 진행 중인 진짜 기록이 있으면 지우지 않고 그 화면을 보인다. */
+function another(id) {
+  if (quick) endQuick();
+  if (save && state(save, ANIMALS[save.animal].rules, now()).phase !== 'live' && !clearSave('끝난 돌봄 기록과 통지표를 지우고 새 동물을 고를까요? 약속표는 남습니다.')) return;
+  if (save) notice(`${ANIMALS[save.animal].name}를 돌보는 중이라 그대로 두었습니다. 새 동물은 이 일주일이 끝나거나 ‘처음부터’를 누른 뒤에 고를 수 있습니다.`);
+  else { choose(id); step(1); tick(); }
+  (save ? $('today') : $('device')).scrollIntoView({ behavior: still.matches ? 'auto' : 'smooth' });
 }
 
 /* ---------- 그 밖의 단추 ---------- */
@@ -309,14 +414,18 @@ function refreshControls() {
 document.querySelectorAll('[data-press]').forEach((b) => b.addEventListener('click', () => press(b.dataset.press)));
 picks.forEach((b) => b.addEventListener('click', () => { choose(b.dataset.pet); beep(660); tick(); }));
 $('quick').onclick = () => { if (save) pet = save.animal; start(true); $('device').scrollIntoView({ block: 'nearest' }); };
-$('quick-end').onclick = () => { quick = null; reported = ''; lastDue = ''; messageUntil = 0; $('report').hidden = true; refreshControls(); tick(); };
-$('reset').onclick = () => {
-  if (!confirm('지금 기록을 지우고 처음부터 할까요?')) return;
+function endQuick() { dropDrafts((p) => p.quick); quick = null; reported = ''; lastDue = ''; messageUntil = 0; $('report').hidden = true; refreshControls(); tick(); }
+$('quick-end').onclick = endQuick;
+function clearSave(question) {
+  if (!confirm(question)) return false;
+  dropDrafts(() => true);
   save = null; reported = ''; lastDue = ''; try { localStorage.removeItem(KEY); } catch { /* 저장이 막힌 브라우저 */ }
   $('report').hidden = true; $('away').hidden = true; refreshControls(); tick();
-};
+  return true;
+}
+$('reset').onclick = () => clearSave('지금 기록을 지우고 처음부터 할까요?');
 $('sound').onclick = () => { sound = !sound; $('sound').setAttribute('aria-pressed', sound); $('sound').textContent = sound ? '소리 끄기' : '소리 켜기'; beep(880); };
-addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = read(); reported = ''; refreshControls(); tick(); } });
+addEventListener('storage', (e) => { if (e.key === KEY || e.key === null) { save = read(); reported = ''; refreshControls(); tick(); } if (e.key === PROMISES) showPromises(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { if (save) { save.seen = Math.max(save.seen, clock(save, Date.now()).now); write(); } } else { away(); checkWeek(); }
 });
@@ -339,4 +448,4 @@ if (canStore) { try { localStorage.setItem(KEY + ':t', '1'); localStorage.remove
 const params = new URLSearchParams(location.search), wanted = params.get('pet');
 choose(picks.some((b) => b.dataset.pet === wanted) ? wanted : pet);
 if (save) away();
-refreshControls(); tick(); setInterval(tick, 125); checkWeek();
+showPromises(); refreshControls(); tick(); setInterval(tick, 125); checkWeek();

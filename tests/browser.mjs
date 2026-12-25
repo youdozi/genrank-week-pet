@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
-import { mkdtemp } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { build } from '../build.mjs';
 import { ANIMALS } from '../src/animals.js';
@@ -109,6 +109,42 @@ const checks = {
     await p.clock.setSystemTime(at(2, 9)); await p.reload(); assert.match(await status(p), /임시 보호자/);
     await p.screenshot({ path: shots + 'phone-5-foster.png' }); await p.locator('#report').screenshot({ path: shots + 'phone-5-foster-report.png' });
   },
+  async '진행 중이면 며칠째, 할 일, 다음 시각이 먼저 나오고 예전 기록이 이어지고 달력 파일을 받는다'() {
+    const raw = `{"v":1,"animal":"cat","start":${+at(0, 8)},"tz":-540,"seen":${+at(1, 18)},"offset":0,"actions":[[${+at(0, 8)},"feed"],[${+at(1, 18)},"play"]]}`;
+    const p = await open(PHONE, REAL, async (x) => { await x.clock.install({ time: at(2, 18, 20) }); await x.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [KEY, raw]); });
+    const box = p.locator('#today'); assert.match(await box.innerText(), /고양이, 3일째[^]*지금 할 일[^]*밥 주기[^]*오후 10:00까지[^]*지나갔어요/);
+    assert.ok((await box.boundingBox()).y < 100); assert.ok(await p.locator('.intro').isHidden());
+    assert.deepEqual(JSON.parse(await stored(p)).actions, JSON.parse(raw).actions);
+    await p.screenshot({ path: shots + 'phone-9-today.png' });
+    const { y, height } = await p.locator('[data-press=do]').boundingBox(); assert.ok(y + height < 844, '하기 단추가 첫 화면 밖');
+    for (let i = 0; i < 3; i++) { await press(p, '하기'); await p.clock.runFor(3000); }
+    assert.match(await box.innerText(), /다음 돌봄[^]*내일 오전 7:00[^]*밥 주기/);
+    const [file] = await Promise.all([p.waitForEvent('download'), p.locator('#calendar').click()]);
+    const text = await readFile(await file.path(), 'utf8'); assert.equal(file.suggestedFilename(), '고양이 돌봄 알림.ics');
+    assert.equal(text.match(/BEGIN:VEVENT/g).length, Number((await p.locator('#calendar').textContent()).match(/\d+/)[0])); assert.match(text, /DTSTART:20261227T220000Z/);
+    await p.locator('#quick').click(); assert.ok(await box.isHidden()); // 빨리 보기에서는 진짜 기록을 섞어 보이지 않는다
+  },
+  async '통지표에서 답하고 정하면 가족 약속표가 남고, 결정마다 이어진다'() {
+    const p = await open(PHONE, REAL, (x) => x.clock.install({ time: at(0, 8) })), sent = [];
+    p.on('request', (r) => sent.push(r.url() + (r.postData() ?? ''))); p.on('dialog', (d) => d.accept());
+    await press(p, '하기'); await p.clock.setSystemTime(at(2, 9)); await p.reload();
+    await p.locator('#today .go').click(); await p.locator('#report textarea').first().fill('지우가 <b>아침</b>에'); await p.reload();
+    assert.equal(await p.locator('#report textarea').first().inputValue(), '지우가 <b>아침</b>에'); assert.ok(await p.locator('#promises').isHidden()); // 정하기 전 답도 남는다
+    const card = p.locator('.promise'), decide = (name) => p.locator(`[data-decide="${name}"]`).click();
+    await decide('데려오기'); assert.match(await card.innerText(), /데려오기[^]*지우가 <b>아침<\/b>에[^]*답이 빈 질문 2개[^]*돌봄 자료 다시 읽기[^]*입양 정보/);
+    await decide('더 생각하기'); assert.equal(await card.count(), 1); const [file] = await Promise.all([p.waitForEvent('download'), card.getByRole('button', { name: /일주일 뒤/ }).click()]);
+    assert.match(await readFile(await file.path(), 'utf8'), /DTSTART:20270103T100000Z/);
+    await p.locator('#report textarea').nth(1).fill('비 오면 아빠가 나가요'); await p.locator('#report textarea').first().fill('아침은 지우, 저녁은 엄마'); assert.match(await card.innerText(), /아침은 지우[^]*비 오면[^]*답이 빈 질문 1개/); // 정한 뒤 고친 답도 따라온다
+    await card.screenshot({ path: shots + 'phone-10-promise.png' });
+    await p.evaluate(() => { window.print = () => { window.printed = document.body.className; }; }); await p.emulateMedia({ media: 'print' }); await card.getByRole('button', { name: '인쇄' }).click();
+    assert.equal(await p.evaluate(() => window.printed), 'home print-one'); assert.ok(await card.isVisible()); assert.ok(await p.locator('#device').isHidden()); assert.ok(await p.locator('#report').isHidden());
+    await p.evaluate(() => dispatchEvent(new Event('afterprint'))); await p.emulateMedia({ media: 'screen' }); assert.ok(await p.locator('#report').isVisible());
+    await decide('다른 동물 해보기'); await card.getByRole('button', { name: '다른 동물 고르러 가기' }).click();
+    assert.equal(await p.locator('body').getAttribute('data-phase'), 'pick'); assert.equal(await p.locator('[data-pet=dog]').getAttribute('aria-pressed'), 'false'); assert.equal(await stored(p), null);
+    await p.reload(); assert.match(await card.innerText(), /다른 동물 해보기[^]*비 오면/); // 기록을 지워도 약속표는 남는다
+    assert.ok(!sent.some((x) => /지우|비 오면|%EC/.test(x)), '가족의 답이 밖으로 나감');
+    await card.getByRole('button', { name: '지우기' }).click(); assert.equal(await card.count(), 0);
+  },
   async '새 측정 확인이 느리거나 실패하면 알린다'() {
     const p = await open(PHONE, FAKE, async (x) => { await x.route('**/week.json', (r) => setTimeout(() => r.fulfill({ status: 500 }), 5500)); });
     await p.waitForTimeout(4600); assert.match(await p.locator('#week-state').textContent(), /느립니다/);
@@ -131,13 +167,15 @@ const checks = {
     assert.equal(new Set(said).size, said.length, said.join(' / ')); return `${said.length}종`;
   },
   async '실제 자료: 첫 화면의 숫자가 표와 맞고 출처와 측정 주가 있다'() {
-    const p = await open(PHONE), top = await p.locator('.card-top').innerText(), rows = await p.locator('.finding tbody tr').evaluateAll((x) => x.map((r) => [...r.querySelectorAll('td')].slice(0, 3).map((c) => Number(c.textContent))));
+    const p = await open(PHONE), top = await p.locator('.card-top').innerText(), rows = await p.locator('.finding table:not(.by-ai) tbody tr').evaluateAll((x) => x.map((r) => [...r.querySelectorAll('td')].slice(0, 3).map((c) => Number(c.textContent))));
     const sum = (i) => rows.reduce((n, r) => n + r[i], 0); assert.ok(top.includes(`답 ${sum(0)}편`) && top.includes(`답은 ${sum(1)}편`), top); assert.match(top, /출처: GenRank\.com, 20\d\d년/);
+    const ai = await p.locator('.by-ai tbody tr').evaluateAll((x) => x.map((r) => [r.querySelectorAll('.tally path')[0].getAttribute('d').split('M').length - 1 + r.querySelectorAll('.tally .on')[0].getAttribute('d').split('M').length - 1, ...[...r.querySelectorAll('td')].slice(1).map((c) => Number(c.textContent))]));
+    for (const i of [0, 1, 2]) assert.equal(ai.reduce((n, r) => n + r[i], 0), sum(i)); // AI마다 그린 칸과 숫자의 합도 같다
     await p.locator('.finding').screenshot({ path: shots + 'phone-8-finding.png' }); return `${sum(0)}편 중 ${sum(1)}편`;
   },
-  async '320, 360, 390, 768, 1280 폭에서 옆으로 넘치거나 표 머리글이 끊기지 않는다'() {
+  async '320, 360, 390, 430, 768, 1280 폭에서 옆으로 넘치거나 표 머리글이 끊기지 않는다'() {
     const p = await open(DESK), over = [];
-    for (const base of [FAKE, REAL]) for (const path of ['', 'hamster/', 'gecko/', 'cockatiel/']) for (const width of [320, 360, 390, 768, 1280]) { await p.setViewportSize({ width, height: 800 }); await p.goto(base + path); const n = await wide(p); if (n > 0) over.push(`${path}@${width}:${n}`);
+    for (const base of [FAKE, REAL]) for (const path of ['', 'hamster/', 'gecko/', 'cockatiel/']) for (const width of [320, 360, 390, 430, 768, 1280]) { await p.setViewportSize({ width, height: 800 }); await p.goto(base + path); const n = await wide(p); if (n > 0) over.push(`${path}@${width}:${n}`);
       if (!path) over.push(...await p.locator('.finding thead th').evaluateAll((all, w) => all.filter((th) => { const r = document.createRange(); r.selectNodeContents(th); return new Set([...r.getClientRects()].map((x) => x.top)).size > th.textContent.split(' ').length; }).map((th) => `${th.textContent}@${w}`), width)); }
     assert.deepEqual(over, []);
     const q = await open(PHONE, REAL + 'guppy/'); await q.screenshot({ path: shots + 'phone-6-guppy.png', fullPage: true });

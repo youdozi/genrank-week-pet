@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMALS, FIELDS, SOURCES } from '../src/animals.js';
 import { PETS, rows } from '../src/sprites.js';
-import { DAY, HOUR, WEEK, act, clock, isNight, newSave, parseSave, quickElapsed, slots, state } from '../src/game.js';
+import { DAY, HOUR, WEEK, act, clock, isNight, newSave, parsePromises, parseSave, quickElapsed, slots, state } from '../src/game.js';
 
 const KST = -540;
 const at = (day, h, m = 0) => Date.UTC(2026, 11, 25 + day, h - 9, m); // 한국 시각
@@ -106,6 +106,20 @@ test('저장 기록: 없음은 null, 성한 기록은 그대로, 망가진 기�
   const bad = ['', '{', 'null', '[]', '{}', '"x"', ...[{ v: 2 }, { animal: 'dragon' }, { animal: '__proto__' }, { start: null }, { start: '1' }, { seen: 0 }, { tz: 99999 }, { offset: -1 }, { actions: null }, { actions: [[1, 'feed']] }, { actions: [[good.start, 'eat']] }, { actions: ['feed'] }]
     .map((x) => JSON.stringify({ ...good, ...x }))];
   for (const raw of bad) assert.throws(() => parseSave(raw, ids), undefined, raw);
+});
+
+test('먼저 나온 판에서 저장한 기록이 그대로 이어진다', () => {
+  // 2026-12-25 공개본(51616bc)이 남긴 모양 그대로
+  const raw = `{"v":1,"animal":"cat","start":${at(0, 8)},"tz":-540,"seen":${at(1, 18)},"offset":0,"actions":[[${at(0, 8)},"feed"],[${at(1, 18)},"play"]]}`;
+  const s = parseSave(raw, Object.keys(ANIMALS)); assert.equal(JSON.stringify(s), raw);
+  const st = state(s, cat, at(2, 9)); assert.equal(st.phase, 'live'); assert.equal(st.day, 3); assert.equal(st.kept.length, 2);
+});
+
+test('가족 약속표: 성한 것만 읽고, 망가진 기록에서도 멈추지 않는다', () => {
+  const ids = Object.keys(ANIMALS), good = { id: '1cat', animal: 'cat', made: 1, quick: false, decision: '더 생각하기', result: 'r', years: 'y', qa: [['q', 'a']] };
+  assert.deepEqual(parsePromises(JSON.stringify([good, { ...good, decision: '' }]), ids).length, 2);
+  for (const bad of [null, '', '{', 'null', '{}']) assert.deepEqual(parsePromises(bad, ids), []);
+  for (const x of [null, 1, { ...good, animal: 'dragon' }, { ...good, decision: 'x' }, { ...good, qa: [['q']] }, { ...good, qa: 'x' }, { ...good, made: null }]) assert.deepEqual(parsePromises(JSON.stringify([x, good]), ids), [good]);
 });
 
 test('빨리 보기: 2분에 일주일, 뒤로 가지 않고, 돌봄마다 누를 시간이 있다', () => {

@@ -21,6 +21,8 @@ test('끝난 최신 주를 읽어 요약하고, 같은 주면 다시 읽지 않�
   // 강아지는 두 질문을 한 묶음으로(빈 답 1개 빼고 11편), 나머지는 질문마다 센다. 출처 제목의 글은 세지 않는다
   assert.deepEqual(data.topics.map((t) => [t.key, t.answers, t.life, t.amount, t.cost]), [['animals-dogs', 11, 2, 2, 4], ['animals-cats', 6, 1, 1, 2], ['animals-pets-q1', 6, 1, 1, 2], ['animals-pets-q2', 6, 1, 1, 2]]);
   assert.deepEqual(data.total, { answers: 29, life: 5, amount: 5, cost: 10 });
+  // AI마다 센 답을 더하면 전체와 같다. 이름 순서다
+  assert.deepEqual(data.models.map((m) => [m.name.slice(6), m.answers, m.life, m.amount]), [['anthropic/a', 5, 5, 0], ['google/b', 5, 0, 0], ['openai/c', 5, 0, 5], ['serpapi/google-ai-overview', 5, 0, 0], ['serpapi/naver-ai-mode', 5, 0, 0], ['serpapi/naver-ai-overview', 4, 0, 0]]);
   assert.equal(data.animals.dog.label, '가상견종'); assert.equal(data.animals.dog.answers, 11);
   assert.equal(data.animals.cockatiel.answers, 6); // 두 이름으로 나와도 답 하나는 한 번
   assert.equal(data.animals.gecko.answers, 4); assert.equal(data.animals.guppy.topic, 'animals-pets-q1');
@@ -90,12 +92,25 @@ test('결과물: 키가 없고, 페이지마다 제목, 설명, 그림, 출처�
 test('새 주의 햇수와 금액은 대조하기 전에는 화면에 나오지 않는다', async (t) => {
   const out = join(await temp(t), 'dist'), { data: checked } = await load(await temp(t), fakeFetch().fetch);
   const data = structuredClone(checked); data.week = '2026-12-27';
-  for (const x of [data.total, ...data.topics]) Object.assign(x, { life: 991, amount: 992, cost: 993 });
+  for (const x of [data.total, ...data.topics, ...data.models]) Object.assign(x, { life: 991, amount: 992, cost: 993 });
   await build({ out, data, checked, problem: null, site });
   for (const f of await files(out)) if (f.endsWith('.html')) assert.doesNotMatch(await readFile(f, 'utf8'), /99[123]/, f);
   const html = await readFile(join(out, 'index.html'), 'utf8');
-  assert.match(html, /몇 년을 사는지 적은 답은 5편<\/a>[^]*2026년 12월 20일 주 측정<\/p><\/header>/); // 센 숫자는 대조한 주
+  assert.match(html, /몇 년을 사는지 적은 답은 <b>5편<\/b>[^]*2026년 12월 20일 주 측정<\/p>\s*<\/div><\/header>/); // 센 숫자는 대조한 주
   assert.match(html, /class="picks">[^]*2026년 12월 27일 주 측정/); // 추천한 동물은 새 주
+});
+
+test('대조를 마친 주: AI마다 센 값과 질문마다 센 값의 합이 모두 72편, 3편, 0편이다', async (t) => {
+  const checked = JSON.parse(await readFile(new URL('../data/checked.json', import.meta.url), 'utf8'));
+  const sum = (list) => ['answers', 'life', 'amount'].map((k) => list.reduce((n, x) => n + x[k], 0));
+  assert.equal(checked.week, '2026-12-20'); // 새 주를 대조해 바꾸면 아래 숫자도 함께 고친다
+  for (const list of [[checked.total], checked.models, checked.topics]) assert.deepEqual(sum(list), [72, 3, 0]);
+  // 답 원문을 읽어 확인한 값
+  assert.deepEqual(checked.models.filter((m) => m.life).map((m) => [m.name, m.life]), [['Claude Haiku 5.5', 1], ['Gemini 3.5 Flash-Lite', 1], ['Google AI Overviews', 1]]);
+  const out = join(await temp(t), 'dist'); await build({ out, data: checked, checked, problem: null, site });
+  const html = await readFile(join(out, 'index.html'), 'utf8');
+  for (const m of checked.models) assert.ok(html.includes(m.name));
+  assert.match(html, /수명이나 비용을 묻지는 않았습니다\. GenRank\.com이 발표한 결과가 아니라, 이 게임이 답 글에서 센 숫자/); assert.match(html, /어느 AI가 더 나은지 매긴 것이 아닙니다/);
 });
 
 test('자료가 없을 때: 순위처럼 보이는 숫자 없이 까닭을 적는다', async (t) => {
