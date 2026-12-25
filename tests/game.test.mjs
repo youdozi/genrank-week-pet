@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMALS, FIELDS, SOURCES } from '../src/animals.js';
-import { PETS, rows } from '../src/sprites.js';
-import { DAY, HOUR, WEEK, act, clock, isNight, newSave, parsePromises, parseSave, quickElapsed, slots, state } from '../src/game.js';
+import { PETS, person, rows } from '../src/sprites.js';
+import { DAY, HOUR, WEEK, act, careCount, clock, isNight, newSave, parsePromises, parseSave, parseYears, quickElapsed, slots, state, yearsPlan } from '../src/game.js';
 
 const KST = -540;
 const at = (day, h, m = 0) => Date.UTC(2026, 11, 25 + day, h - 9, m); // 한국 시각
@@ -119,7 +119,7 @@ test('가족 약속표: 성한 것만 읽고, 망가진 기록에서도 멈추�
   const ids = Object.keys(ANIMALS), good = { id: '1cat', animal: 'cat', made: 1, quick: false, decision: '더 생각하기', result: 'r', years: 'y', qa: [['q', 'a']] };
   assert.deepEqual(parsePromises(JSON.stringify([good, { ...good, decision: '' }]), ids).length, 2);
   for (const bad of [null, '', '{', 'null', '{}']) assert.deepEqual(parsePromises(bad, ids), []);
-  for (const x of [null, 1, { ...good, animal: 'dragon' }, { ...good, decision: 'x' }, { ...good, qa: [['q']] }, { ...good, qa: 'x' }, { ...good, made: null }]) assert.deepEqual(parsePromises(JSON.stringify([x, good]), ids), [good]);
+  for (const x of [null, 1, { ...good, animal: 'dragon' }, { ...good, decision: 'x' }, { ...good, qa: [['q']] }, { ...good, qa: 'x' }, { ...good, made: null }]) assert.deepEqual(parsePromises(JSON.stringify([x, good]), ids), [{ ...good, later: [] }]);
 });
 
 test('빨리 보기: 2분에 일주일, 뒤로 가지 않고, 돌봄마다 누를 시간이 있다', () => {
@@ -140,4 +140,58 @@ test('돌봄 자료: 적은 항목마다 출처가 있고, 게임에서 세는 �
     assert.equal(!!a.years, !!a.life.text); assert.equal(!!a.won, !!a.cost.text);
     assert.ok(rows(PETS[id]).every((x) => x.length === 24), id);
   }
+});
+
+/* ---------- 남은 햇수 ---------- */
+test('남은 햇수: 수명 자료가 있는 동물만 그 햇수로 흐르고, 한 해 약 3초로 모두 40초를 넘지 않는다', () => {
+  const titles = Object.fromEntries(Object.entries(ANIMALS).map(([id, a]) => [id, yearsPlan(a, 9).title]));
+  assert.deepEqual(titles, { dog: '남은 11년', cat: '남은 14년', rabbit: '남은 12년', hamster: '남은 3년', budgie: '남은 10년', cockatiel: '남은 20년', guppy: '첫 1년', gecko: '남은 20년' });
+  for (const [id, a] of Object.entries(ANIMALS)) {
+    const p = yearsPlan(a, 9), last = p.steps.at(-1);
+    assert.ok(p.sec >= 1.8 && p.sec <= 3 && p.steps.length * p.sec <= 37, `${id} ${p.steps.length * p.sec}초`);
+    if (a.years) { assert.equal(last.at, Math.round(a.years[1]), id); assert.equal(last.kid, 9 + Math.round(a.years[1]), id); } // 통지표의 "그때 몇 살"과 같은 나이
+    else { assert.equal(p.known, false); assert.equal(last.at, 1); assert.equal(last.kid, 10); assert.ok(p.steps.every((s) => s.at <= 1 && s.stage === 'grown' && !s.inRange), '수명을 모르는 동물에 햇수나 늙는 그림을 지음'); }
+    assert.equal(p.steps.filter((s) => s.stop).length, a.years ? 3 : 2, id);
+    assert.ok(!p.steps.at(-1).stop, `${id}: 마지막 칸에서 멈추면 끝 화면이 가려진다`);
+  }
+  assert.equal(yearsPlan(ANIMALS.dog, 9).sec, 3);
+});
+
+test('남은 햇수: 멈추는 장면은 이사, 아이가 바쁜 때, 병원이고 아이 나이에 맞춰 묻는다', () => {
+  const stops = (kid, id = 'dog') => yearsPlan(ANIMALS[id], kid).steps.filter((s) => s.stop).map((s) => [s.at, s.kid, s.stop.key]);
+  assert.deepEqual(stops(9), [[3, 12, 'move'], [7, 16, 'busy'], [10, 19, 'vet']]);
+  const ask = (kid, id) => yearsPlan(ANIMALS[id], kid).steps.find((s) => s.stop?.key === 'busy').stop.ask;
+  assert.match(ask(9, 'dog'), /아이가 16살, 시험 기간이에요/); assert.match(ask(4, 'hamster'), /아이가 6살, 학교 일로 바쁜 주예요/); assert.match(ask(17, 'cockatiel'), /29살이 된 아이가 일이나 공부로/);
+  assert.deepEqual(stops(9, 'guppy'), [[4 / 12, 9, 'away'], [8 / 12, 9, 'busy']].map(([at, ...x]) => [Math.round(at * 12) / 12, ...x]));
+  assert.deepEqual(yearsPlan(ANIMALS.hamster, 9).steps.map((s) => s.after), ['6개월', '1년', '1년 6개월', '2년', '2년 6개월', '3년']);
+});
+
+test('남은 햇수: 범위로 적힌 수명은 짧은 쪽부터 범위 안이라고 알리고, 임시 보호자에게 갔으면 짧게 한 번만 묻는다', () => {
+  const rabbit = yearsPlan(ANIMALS.rabbit, 9).steps;
+  assert.deepEqual(rabbit.filter((s) => s.inRange).map((s) => s.at), [8, 9, 10, 11, 12]);
+  assert.ok(yearsPlan(ANIMALS.dog, 9).steps.every((s) => !s.inRange)); // 평균 하나만 있는 자료에는 범위가 없다
+  assert.deepEqual(yearsPlan(ANIMALS.dog, 9).steps.map((s) => s.stage[0]).join(''), 'ygggggggooo');
+  const foster = yearsPlan(ANIMALS.dog, 9, true);
+  assert.deepEqual(foster.steps.filter((s) => s.stop).map((s) => s.stop.key), ['gap']); assert.ok(foster.steps.length * foster.sec < 15);
+  assert.deepEqual(yearsPlan(ANIMALS.guppy, 9, true).steps.filter((s) => s.stop).map((s) => s.stop.key), ['gap']);
+});
+
+test('돌봄 횟수는 일주일 일정을 그대로 이어 센다', () => {
+  assert.deepEqual(careCount(ANIMALS.dog.rules, 3), [['feed', 2190], ['play', 1095], ['clean', 1095]]);
+  assert.deepEqual(careCount(ANIMALS.gecko.rules, 2), [['feed', 365], ['clean', 730]]); // 이틀에 한 번
+});
+
+test('아이 그림은 해마다 자라다 어른 키에서 멈춘다', () => {
+  const tall = (age) => person(age).split('\n').length;
+  for (let age = 4; age < 20; age++) assert.ok(tall(age + 1) >= tall(age) && tall(age + 1) - tall(age) <= 1, `${age}살`);
+  assert.ok(tall(20) - tall(9) >= 7); assert.equal(tall(20), tall(37)); assert.ok(tall(37) <= 26);
+  for (const age of [4, 9, 20]) assert.ok(person(age).split('\n').every((r) => r.length === 9));
+});
+
+test('남은 햇수 기록과 약속표: 망가진 값은 버리고, 예전 약속표는 그대로 읽는다', () => {
+  const ok = { id: 'x', kid: 9, picks: [['3년 뒤, 이사하는 주 (아이 12살)', '어른']], done: true };
+  assert.deepEqual(parseYears(JSON.stringify(ok)), ok);
+  for (const bad of [null, '{', '{}', JSON.stringify({ ...ok, kid: 40 }), JSON.stringify({ ...ok, picks: [['a']] }), JSON.stringify({ ...ok, done: 'yes' })]) assert.equal(parseYears(bad), null);
+  const old = { id: 'a', animal: 'cat', made: 1, decision: '데려오기', result: 'r', years: 'y', qa: [['q', 'a']] }; // later 칸이 생기기 전에 저장된 약속표
+  assert.deepEqual(parsePromises(JSON.stringify([old, { ...old, id: 'b', later: ok.picks }, { ...old, id: 'c', later: 'x' }]), ['cat']).map((p) => [p.id, p.later]), [['a', []], ['b', ok.picks], ['c', []]]);
 });

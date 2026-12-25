@@ -21,6 +21,9 @@ test('끝난 최신 주를 읽어 요약하고, 같은 주면 다시 읽지 않�
   // 강아지는 두 질문을 한 묶음으로(빈 답 1개 빼고 11편), 나머지는 질문마다 센다. 출처 제목의 글은 세지 않는다
   assert.deepEqual(data.topics.map((t) => [t.key, t.answers, t.life, t.amount, t.cost]), [['animals-dogs', 11, 2, 2, 4], ['animals-cats', 6, 1, 1, 2], ['animals-pets-q1', 6, 1, 1, 2], ['animals-pets-q2', 6, 1, 1, 2]]);
   assert.deepEqual(data.total, { answers: 29, life: 5, amount: 5, cost: 10 });
+  // 질문 하나씩 센 값을 더하면 묶음의 값이 되고, 이름의 GenRank 주소(slug)도 남긴다
+  for (const t of data.topics) for (const k of ['answers', 'life', 'amount', 'cost']) assert.equal(t.each.reduce((n, q) => n + q[k], 0), t[k], `${t.key} ${k}`);
+  assert.deepEqual(data.topics[0].each.map((q) => q.slug), ['animals-dogs-q1', 'animals-dogs-q2']); assert.equal(data.animals.dog.slug, '가상견종');
   // AI마다 센 답을 더하면 전체와 같다. 이름 순서다
   assert.deepEqual(data.models.map((m) => [m.name.slice(6), m.answers, m.life, m.amount]), [['anthropic/a', 5, 5, 0], ['google/b', 5, 0, 0], ['openai/c', 5, 0, 5], ['serpapi/google-ai-overview', 5, 0, 0], ['serpapi/naver-ai-mode', 5, 0, 0], ['serpapi/naver-ai-overview', 4, 0, 0]]);
   assert.equal(data.animals.dog.label, '가상견종'); assert.equal(data.animals.dog.answers, 11);
@@ -96,7 +99,7 @@ test('새 주의 햇수와 금액은 대조하기 전에는 화면에 나오지 
   await build({ out, data, checked, problem: null, site });
   for (const f of await files(out)) if (f.endsWith('.html')) assert.doesNotMatch(await readFile(f, 'utf8'), /99[123]/, f);
   const html = await readFile(join(out, 'index.html'), 'utf8');
-  assert.match(html, /몇 년을 사는지 적은 답은 <b>5편<\/b>[^]*2026년 12월 20일 주 측정<\/p>\s*<\/div><\/header>/); // 센 숫자는 대조한 주
+  assert.match(html, /class="intro stat">[^]*몇 년을 사는지 적은 답은 <b>5편<\/b>[^]*2026년 12월 20일 주 측정<\/p><\/div>/); // 센 숫자는 대조한 주
   assert.match(html, /class="picks">[^]*2026년 12월 27일 주 측정/); // 추천한 동물은 새 주
 });
 
@@ -118,7 +121,7 @@ test('자료가 없을 때: 순위처럼 보이는 숫자 없이 까닭을 적�
   for (const problem of ['nokey', 'error', 'empty']) {
     await build({ out, data: null, problem, site });
     const html = await readFile(join(out, 'index.html'), 'utf8');
-    assert.ok(!/편 중|genrank\.com\/ko-kr\/c\//.test(html)); assert.match(html, /class="notice">[^<]*(않았습니다|못했습니다)/);
+    assert.ok(!/편 중|genrank\.com\/ko-kr\/c\//.test(html)); assert.match(html, /class="notice" id="data-state">[^<]*(않았습니다|못했습니다)/);
   }
   assert.equal(choices(null).length, 8);
 });

@@ -89,7 +89,9 @@ export function summarize(raw) {
     const group = (x) => (whole ? cat.key : x.q.slug);
     for (const key of new Set(responses.map(group))) {
       const list = responses.filter((x) => group(x) === key), { slug, text } = list[0].q;
-      topics.push({ key, ...(whole ? { category: cat.name, questions: new Set(list.map((x) => x.q.slug)).size } : { question: text, slug }), ...counts(list) });
+      // each: 질문 하나씩 센 값. 화면에서 숫자마다 그 질문의 GenRank 페이지로 잇는다
+      const each = [...Map.groupBy(list, (x) => x.q.slug)].map(([slug, answers]) => ({ slug, text: answers[0].q.text, ...counts(answers) }));
+      topics.push({ key, ...(whole ? { category: cat.name, questions: each.length } : { question: text, slug }), ...counts(list), each });
     }
     const used = new Set();
     for (const [id, { ai }] of Object.entries(ANIMALS)) {
@@ -103,7 +105,7 @@ export function summarize(raw) {
       const [slug, most] = [...times].sort((a, b) => b[1].length - a[1].length)[0];
       const topic = group(most[0]);
       animals[id] = {
-        label: hits[0].name, topic, answers: named.filter((x) => group(x) === topic).length,
+        label: hits[0].name, slug: hits[0].slug, topic, answers: named.filter((x) => group(x) === topic).length,
         category: { key: cat.key, name: cat.name }, question: { slug, text: most[0].q.text },
       };
     }

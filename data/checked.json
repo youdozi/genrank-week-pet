@@ -58,7 +58,57 @@
    "answers": 36,
    "life": 0,
    "amount": 0,
-   "cost": 7
+   "cost": 7,
+   "each": [
+    {
+     "slug": "dog-breeds-apartment-living-ko",
+     "text": "아파트에서 키우기 좋은 강아지 품종은?",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 1
+    },
+    {
+     "slug": "dog-breeds-families-ko",
+     "text": "가족에게 가장 좋은 강아지 품종은?",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 2
+    },
+    {
+     "slug": "dog-breeds-easiest-train-ko",
+     "text": "훈련이 가장 쉬운 강아지 품종은?",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 0
+    },
+    {
+     "slug": "dogs-best-general",
+     "text": "털 잘 안 빠지는 강아지 품종 추천해 줘",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 2
+    },
+    {
+     "slug": "dogs-best-general-2",
+     "text": "키우기 좋은 중대형견 품종 뭐 있어?",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 2
+    },
+    {
+     "slug": "dogs-best-general-3",
+     "text": "국내에서 많이 키우는 강아지 품종 순위 알려줘",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 0
+    }
+   ]
   },
   {
    "key": "animals-cats",
@@ -67,7 +117,41 @@
    "answers": 24,
    "life": 0,
    "amount": 0,
-   "cost": 3
+   "cost": 3,
+   "each": [
+    {
+     "slug": "cats-best-general",
+     "text": "털 덜 빠지는 고양이 품종 뭐야?",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 0
+    },
+    {
+     "slug": "cat-breeds-affectionate-ko",
+     "text": "가장 애교 많은 고양이 품종은?",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 0
+    },
+    {
+     "slug": "cat-breeds-families-ko",
+     "text": "가족에게 가장 좋은 고양이 품종은?",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 3
+    },
+    {
+     "slug": "cats-best-general-2",
+     "text": "요즘 인기 많은 고양이 품종 뭐야?",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 0
+    }
+   ]
   },
   {
    "key": "pets-best-general",
@@ -76,7 +160,17 @@
    "answers": 6,
    "life": 0,
    "amount": 0,
-   "cost": 0
+   "cost": 0,
+   "each": [
+    {
+     "slug": "pets-best-general",
+     "text": "관상어 처음 키울 때 좋은 물고기 추천해 줘",
+     "answers": 6,
+     "life": 0,
+     "amount": 0,
+     "cost": 0
+    }
+   ]
   },
   {
    "key": "pets-best-general-2",
@@ -85,12 +179,23 @@
    "answers": 6,
    "life": 3,
    "amount": 0,
-   "cost": 1
+   "cost": 1,
+   "each": [
+    {
+     "slug": "pets-best-general-2",
+     "text": "키우기 좋은 앵무새 종류 뭐 있어?",
+     "answers": 6,
+     "life": 3,
+     "amount": 0,
+     "cost": 1
+    }
+   ]
   }
  ],
  "animals": {
   "dog": {
    "label": "푸들",
+   "slug": "푸들",
    "topic": "animals-dogs",
    "answers": 24,
    "category": {
@@ -104,6 +209,7 @@
   },
   "cat": {
    "label": "랙돌",
+   "slug": "랙돌",
    "topic": "animals-cats",
    "answers": 17,
    "category": {
@@ -117,6 +223,7 @@
   },
   "budgie": {
    "label": "사랑앵무",
+   "slug": "사랑앵무",
    "topic": "pets-best-general-2",
    "answers": 6,
    "category": {
@@ -130,6 +237,7 @@
   },
   "cockatiel": {
    "label": "코카틸",
+   "slug": "코카틸",
    "topic": "pets-best-general-2",
    "answers": 6,
    "category": {
@@ -143,6 +251,7 @@
   },
   "guppy": {
    "label": "구피",
+   "slug": "구피",
    "topic": "pets-best-general",
    "answers": 6,
    "category": {

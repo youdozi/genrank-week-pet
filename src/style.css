@@ -17,7 +17,8 @@ h3 { font-size: 1.05rem; margin-top: 1.6rem; }
 .card-top h1 svg, .brand svg { display: block; width: min(100%, 440px); height: auto; margin: 0 auto; }
 .brand svg { width: 230px; }
 .lead { margin-top: 10px; font-size: 1.15rem; font-weight: 700; line-height: 1.4; }
-.count { display: block; max-width: 440px; margin: 10px auto 0; line-height: 1.45; text-decoration: none; }
+.stat { margin-top: 22px; padding: 12px 14px; border: 2px solid var(--ink); } .stat .small { margin-top: 6px; }
+.count { display: block; line-height: 1.45; text-decoration: none; }
 .count span { display: block; margin-top: 5px; text-decoration: underline; text-wrap: balance; } .count b { font-size: 1.25em; line-height: 1; color: var(--red-dark); }
 /* 답 한 편이 한 칸 */
 .tally { display: block; width: 100%; height: auto; } .tally path { fill: none; stroke: currentColor; stroke-width: 1.2; } .tally .on { fill: var(--red-dark); stroke: var(--red-dark); }
@@ -36,11 +37,15 @@ main { max-width: 1060px; margin: 0 auto; padding: 16px 16px 56px; }
 .line { display: flex; justify-content: space-between; min-height: 1.5em; font-size: .84rem; font-weight: 700; line-height: 1.5; }
 #picked { justify-content: center; }
 #status { min-height: 2.9em; font-size: .92rem; font-weight: 600; line-height: 1.45; text-align: center; }
-.buttons { display: flex; justify-content: space-between; padding: 14px 8px 2px; }
-.buttons button { min-width: 74px; padding: 0; border: 0; background: none; color: #fff; font-weight: 700; }
+.buttons { display: flex; justify-content: space-between; padding: 14px 0 2px; }
+.buttons button { flex: 1 1 0; min-width: 0; padding: 0; border: 0; background: none; color: #fff; font-weight: 700; line-height: 1.3; }
+.buttons span { display: block; min-height: 1.3em; white-space: nowrap; letter-spacing: -.02em; }
 .buttons i { display: block; width: 54px; height: 54px; margin: 0 auto 5px; border-radius: 50%; background: #fff3c4; box-shadow: 0 6px 0 #7a1c0e; }
 .buttons button:active i { transform: translateY(4px); box-shadow: 0 2px 0 #7a1c0e; }
 [data-due] [data-press="do"] i { background: var(--card); animation: due 1s steps(2) infinite; }
+[data-due] [data-press="do"] span { color: var(--card); }
+/* 남은 햇수가 흐르는 동안 게임기 아래: 숫자의 출처와 게임이 정한 것 */
+.years-note { margin-top: 14px; padding: 10px 12px; border: 2px solid var(--ink); background: var(--paper); } .years-note p + p { margin-top: 6px; } .years-note a { font-weight: 700; } .years-note a + a { margin-left: 8px; }
 @keyframes due { 50% { box-shadow: 0 6px 0 #7a1c0e, 0 0 0 5px #fff3c4; } }
 .buttons button:focus-visible { outline-color: #fff; }
 
@@ -64,9 +69,12 @@ main { max-width: 1060px; margin: 0 auto; padding: 16px 16px 56px; }
 .notice { margin-top: 14px; padding: 10px 12px; border: 2px dashed var(--ink); font-size: .92rem; line-height: 1.5; }
 .away { margin-top: 16px; padding: 14px 16px; background: var(--paper); }
 .away h2 { font-size: 1.05rem; } .away ul { padding-left: 1.1em; font-size: .94rem; }
-#names { margin-top: 26px; }
+#names { margin-top: 26px; } #week-state:empty { display: none; }
+.later { margin-top: 8px; border-top: 1px solid #b9b9ae; } .later dt { margin-top: 8px; font-size: .92rem; } .later dd { padding-bottom: 8px; border-bottom: 1px solid #b9b9ae; font-weight: 700; }
+.plain { padding: 0; border: 0; background: none; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
 .picks { list-style: none; margin-top: 8px; border-top: 2px solid var(--ink); }
-.picks button { display: grid; grid-template-columns: 46px auto 1fr; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 5px 8px 5px 4px; border: 0; border-bottom: 1px solid var(--ink); background: none; text-align: left; }
+.picks li { display: flex; border-bottom: 1px solid var(--ink); } .picks li > a { flex: none; display: grid; place-items: center; min-width: 48px; font-size: .84rem; font-weight: 700; }
+.picks button { flex: 1; display: grid; grid-template-columns: 46px auto 1fr; align-items: center; gap: 12px; min-width: 0; min-height: 52px; padding: 5px 8px 5px 4px; border: 0; background: none; text-align: left; }
 .picks svg { width: 46px; height: 40px; }
 .picks span { text-align: right; font-size: .88rem; line-height: 1.35; }
 .picks [aria-pressed="true"] { background: var(--ink); color: #fff; }
@@ -113,7 +121,7 @@ select { min-height: 44px; margin-left: 6px; padding: 4px 8px; border: 2px solid
 @media (min-width: 900px) {
   main { display: grid; grid-template-columns: 400px 1fr; gap: 48px; align-items: start; padding-top: 24px; }
   .toy { width: 400px; } .lead br { display: none; }
-  body:not([data-phase=pick], [data-going]) .toy { position: sticky; top: 16px; } .paper { margin: 26px 0 0; padding: 34px 38px 40px; }
+  body:not([data-phase=try], [data-phase=fed], [data-going]) .toy { position: sticky; top: 16px; } .paper { margin: 26px 0 0; padding: 34px 38px 40px; }
 }
 @media (prefers-reduced-motion: reduce) { .buttons button:active i { transform: none; } [data-due] [data-press="do"] i { animation: none; box-shadow: 0 6px 0 #7a1c0e, 0 0 0 5px #fff3c4; } }
 @media print { body.print-one :not(:has(.printing), .printing, .printing *) { display: none !important; } body.print-one, body.print-one * { background: none !important; } .print-one .paper { margin: 0; padding: 0; border: 0; } .printing .next, .printing .steps, .printing .then { display: none; } .promise { break-inside: avoid; } }

@@ -78,7 +78,11 @@ export function choices(data) {
 const topicOf = (data, id) => data.topics.find((t) => t.key === data.animals[id].topic);
 const topicUrl = (t) => (t.category ? `${GR}/c/${t.key}` : `${GR}/q/${t.slug}`);
 const lifeShort = ({ years: y, upto }) => (!y ? '확인 못 함' : upto ? `${y[1]}년까지` : y[0] === y[1] ? `약 ${y[0]}년` : `${y[0]}~${y[1]}년`);
-const credit = (data, links) => `<p class="credit">출처: ${link('https://www.genrank.com/ko-kr', 'GenRank.com')}, ${weekText(data.week)} 측정. ${links}</p>`;
+const credit = (data, links) => `<p class="credit">출처: ${link(GR, 'GenRank.com')}, ${weekText(data.week)} 측정. ${links}</p>`;
+const topicName = (t) => (t.category ? `${t.category} 카테고리` : `질문 ‘${t.question}’`);
+// AI가 부른 이름(품종, 종류)의 GenRank 페이지. 예전에 받아 둔 요약에는 slug가 없다
+const nameUrl = (a) => (a.slug ? `${GR}/e/${encodeURIComponent(a.slug)}` : null);
+const METHOD = 'https://www.genrank.com/methodology#data-collection';
 const calledAs = (id, a) => (ANIMALS[id].ai.category ? `${a.label}, ` : '');
 
 // 햇수와 금액은 답 글을 규칙으로 센 것이라 틀릴 수 있다. 답을 읽어 대조한 주(data/checked.json)의 숫자만 보인다.
@@ -93,14 +97,19 @@ function finding(data) {
 <table class="by-ai"><thead><tr><th scope="col">AI</th><th scope="col">답</th><th scope="col">햇수를 적음</th><th scope="col">금액을 적음</th></tr></thead><tbody>
 ${models.map((m) => `<tr><th scope="row">${esc(m.name)}</th><td>${tally(m.answers, m.life, 6)}<span class="sr">답 ${m.answers}편</span></td><td>${m.life}</td><td>${m.amount}</td></tr>`).join('\n')}
 </tbody></table>
-<p class="small">한 칸이 답 한 편이고, 칠한 칸이 몇 년을 사는지 적은 답입니다.${told.length === 1 ? ` ${total.life}편 모두 ${told[0].category ? esc(told[0].category) : `‘${esc(told[0].question)}’`} 질문의 답입니다.` : ''} 이름 순서이고, 어느 AI가 더 나은지 매긴 것이 아닙니다.</p>
+<p class="small">한 칸이 답 한 편이고, 칠한 칸이 몇 년을 사는지 적은 답입니다.${told.length === 1 ? ` ${total.life}편 모두 ${told[0].category ? esc(told[0].category) : `‘${esc(told[0].question)}’`} 질문의 답입니다.` : ''} 이름 순서이고, 어느 AI가 더 나은지 매긴 것이 아닙니다. 어떤 AI에게 어떻게 물었는지는 ${link(METHOD, 'GenRank.com 방법론')}에 있습니다.</p>
 <h3>질문마다 센 답과 실제 수명</h3>
 <table><thead><tr><th scope="col">AI에게 한 질문</th><th scope="col">답</th><th scope="col">햇수를 적음</th><th scope="col">금액을 적음</th><th scope="col">실제 수명</th></tr></thead><tbody>
 ${topics.map((t) => `<tr><th scope="row">${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}</th><td>${t.answers}</td><td>${t.life}</td><td>${t.amount}</td><td>${real(t) || '확인 못 함'}</td></tr>`).join('\n')}
 </tbody></table>
 <p class="small">“수명이 짧은 편”처럼 햇수가 없는 말은 세지 않았습니다. 금액 없이 돈이 든다고만 한 답은 ${total.cost}편입니다. 실제 수명의 출처는 동물별 돌봄 자료에 있습니다.</p>
+${topics.every((t) => t.each) ? `<h3>질문 하나씩</h3>
+<table class="each"><thead><tr><th scope="col">AI에게 한 질문</th><th scope="col">답</th><th scope="col">햇수를 적음</th><th scope="col">금액을 적음</th></tr></thead><tbody>
+${topics.flatMap((t) => t.each).map((q) => `<tr><th scope="row">${link(`${GR}/q/${q.slug}`, q.text)}</th><td>${q.answers}</td><td>${q.life}</td><td>${q.amount}</td></tr>`).join('\n')}
+</tbody></table>
+<p class="small">질문을 누르면 GenRank.com에서 그 질문에 AI마다 쓴 답을 읽을 수 있습니다. 위 숫자를 직접 세어 볼 수 있습니다.</p>` : ''}
 <p class="small">AI 도구 Claude로 답을 모두 읽어 대조한 주만 보여 줍니다.</p>
-${credit(data, '질문을 누르면 GenRank의 답을 볼 수 있습니다.')}
+${credit(data, `카테고리: ${[...new Set(topics.map((t) => (t.category ? t.key : null)).filter(Boolean)), ...new Set(Object.values(data.animals).filter((a) => !topics.find((t) => t.key === a.topic)?.category).map((a) => a.category.key))].map((key) => link(`${GR}/c/${key}`, Object.values(data.animals).find((a) => a.category.key === key)?.category.name ?? key)).join(', ')}`)}
 ${data.others.length ? `<p class="small">AI가 불렀지만 돌봄 자료를 아직 확인하지 않아 고를 수 없는 이름: ${data.others.map(esc).join(', ')}</p>` : ''}
 </section>`;
 }
@@ -119,7 +128,8 @@ function home({ data, checked, problem, site }) {
   const state = problem ? PROBLEM[problem](data) : '';
   const picks = ids.map((id, i) => {
     const a = data?.animals[id];
-    return `<li><button type="button" data-pet="${id}" aria-pressed="${i === 0}">${petSvg(id)}<b>${esc(ANIMALS[id].name)}</b>${a ? `<span>${esc(calledAs(id, a))}답 ${topicOf(data, id).answers}편 중 ${a.answers}편</span>` : ''}</button></li>`;
+    const t = a && topicOf(data, id);
+    return `<li><button type="button" data-pet="${id}" aria-pressed="${i === 0}">${petSvg(id)}<b>${esc(ANIMALS[id].name)}</b>${a ? `<span>${esc(calledAs(id, a))}답 ${t.answers}편 중 ${a.answers}편</span>` : ''}</button>${a ? `<a href="${esc(topicUrl(t))}" aria-label="${esc(`${ANIMALS[id].name} 숫자의 출처: GenRank.com ${topicName(t)}`)}">출처</a>` : ''}</li>`;
   }).join('\n');
   return page({
     site, url: '/', root: '', cls: 'home', image: `/og/${ids[0]}.png`,
@@ -128,8 +138,6 @@ function home({ data, checked, problem, site }) {
     body: `<header class="card-top"><i class="hole" aria-hidden="true"></i><h1>${titleSvg}</h1>
 <div class="intro">
 <p class="lead">아이가 조르는 동물, <br>데려오기 전에 일주일만 돌봐 보세요</p>
-${checked ? `<a class="count" href="#finding">${tally(checked.total.answers, checked.total.life, 24)}<span>AI가 반려동물을 추천한 답 ${checked.total.answers}편 중 몇 년을 사는지 적은 답은 <b>${checked.total.life}편</b></span></a>
-<p class="small">수명을 묻지는 않은 질문입니다.<br>출처: ${link(GR, 'GenRank.com')}, ${weekText(checked.week)} 측정</p>` : '<p>고른 동물이 진짜 하루에 맞춰 밥때를 알립니다.</p>'}
 </div></header>
 <main>
 <div class="toy">
@@ -143,36 +151,40 @@ ${checked ? `<a class="count" href="#finding">${tally(checked.total.answers, che
 <i class="handle" aria-hidden="true"></i>
 <div class="shell">
 <div class="screen">
-<p class="line"><span id="when">누구를 깨울까요?</span><b id="mode"></b></p>
-<canvas id="lcd" width="432" height="276" role="img" aria-label="알 도트 그림"></canvas>
+<p class="line"><span id="when">${esc(`배고픈 ${ANIMALS[ids[0]].name}`)}</span><b id="mode"></b></p>
+<canvas id="lcd" width="432" height="276" role="img" aria-label="게임기 화면"></canvas>
 <p class="line" id="picked"></p>
-<p id="status" role="status">고르기로 동물을 바꾸고, 하기를 누르세요</p>
+<p id="status" role="status">게임기를 켜는 중이에요. 잠깐만 기다려 주세요</p>
 </div>
 <div class="buttons">
-<button type="button" data-press="pick"><i></i>고르기</button>
-<button type="button" data-press="do"><i></i>하기</button>
-<button type="button" data-press="stop"><i></i>그만</button>
+<button type="button" data-press="pick"><i></i><span>다른 동물</span></button>
+<button type="button" data-press="do"><i></i><span>밥 주기</span></button>
+<button type="button" data-press="stop"><i></i><span>그만</span></button>
 </div>
 </div>
 </section>
+<div id="years-note" class="years-note small" hidden></div>
 <noscript><p class="notice">이 게임은 자바스크립트가 있어야 움직입니다. 아래 동물별 돌봄 자료는 그대로 읽을 수 있습니다.</p></noscript>
 <div class="extras">
 <button type="button" id="quick">2분 만에 빨리 보기</button>
 <button type="button" id="quick-end" hidden>빨리 보기 끝내기</button>
+<button type="button" id="peek" hidden></button>
 <button type="button" id="sound" aria-pressed="false">소리 켜기</button>
 <button type="button" id="reset" hidden>처음부터</button>
 </div>
 <p id="notice" class="notice" role="alert" hidden></p>
 <section id="away" class="away" aria-labelledby="away-title" hidden><h2 id="away-title"></h2><ul id="away-list"></ul></section>
+<p id="week-state" class="small" role="status" data-week="${esc(data?.week ?? '')}"></p>
+${state ? `<p class="notice" id="data-state">${esc(state)}</p>` : ''}
+${checked ? `<div class="intro stat"><a class="count" href="#finding">${tally(checked.total.answers, checked.total.life, 24)}<span>AI가 반려동물을 추천한 답 ${checked.total.answers}편 중 몇 년을 사는지 적은 답은 <b>${checked.total.life}편</b></span></a>
+<p class="small">수명을 묻지는 않은 질문입니다. 누르면 질문마다 센 표와 GenRank.com의 질문 페이지로 이어집니다.<br>출처: ${link(GR, 'GenRank.com')}, ${weekText(checked.week)} 측정</p></div>` : ''}
 <section id="names" aria-labelledby="names-title">
-<h2 id="names-title">${data ? '이번 주 AI가 추천한 동물' : '깨울 수 있는 동물'}</h2>
-${state ? `<p class="notice">${esc(state)}</p>` : ''}
+<h2 id="names-title">${data ? '이번 주 AI가 추천한 동물' : '돌봐 볼 수 있는 동물'}</h2>
 <ul class="picks">
 ${picks}
 </ul>
-${data ? credit(data, '이름이 나온 답이 많은 순서이고, 키우기 좋은 순서가 아닙니다. 개와 고양이는 가장 많이 나온 품종으로 셉니다.') : ''}
+${data ? credit(data, '이름이 나온 답이 많은 순서이고, 키우기 좋은 순서가 아닙니다. 개와 고양이는 가장 많이 나온 품종으로 셉니다. 줄마다 ‘출처’를 누르면 그 숫자가 나온 GenRank.com의 카테고리나 질문이 열립니다.') : ''}
 </section>
-<p id="week-state" class="small" role="status" data-week="${esc(data?.week ?? '')}"></p>
 </div>
 <div class="paper">
 <section id="report" class="report" aria-labelledby="report-title" hidden>
@@ -187,6 +199,9 @@ ${data ? credit(data, '이름이 나온 답이 많은 순서이고, 키우기 �
 <p id="report-years"></p>
 ${checked ? choices(checked).map((id) => said(checked, id)).join('\n') : ''}
 <p id="report-cost"></p>
+<h3 id="report-later-title"></h3>
+<dl id="report-later" class="later"></dl>
+<p class="small">멈춘 장면은 게임이 정했습니다. 고른 답은 아래에서 결정을 누르면 가족 약속표에 함께 적힙니다. <button type="button" id="years-again" class="plain"></button></p>
 <h3>저녁 먹으며 함께 정할 질문</h3>
 <ol id="report-questions"></ol>
 <h3 id="decide-title">우리 가족은 어떻게 할까요?</h3>
@@ -208,10 +223,11 @@ ${checked ? finding(checked) : ''}
 <section class="how" aria-labelledby="how">
 <h2 id="how">설명서</h2>
 <dl>
-<dt>고르기</dt><dd>동물을 바꾸고, 깨운 뒤에는 할 일을 바꿉니다.</dd>
-<dt>하기</dt><dd>알을 깨우고, 고른 일을 합니다. 때가 되면 단추가 노랗게 바뀌고, 할 일이 먼저 골라져 있습니다.</dd>
-<dt>그만</dt><dd>앞으로 돌아갑니다.</dd>
+<dt>왼쪽</dt><dd>처음에는 다른 동물로 바꾸고, 맡은 뒤에는 할 일을 고릅니다.</dd>
+<dt>가운데</dt><dd>밥을 주고, 일주일을 맡고, 고른 일을 합니다. 누를 때가 되면 노랗게 바뀝니다.</dd>
+<dt>오른쪽</dt><dd>앞으로 돌아가거나 건너뜁니다.</dd>
 </dl>
+<p>단추에 적힌 글자가 지금 그 단추가 하는 일입니다. 7일이 끝나면 통지표보다 먼저, 그 동물과 살게 될 햇수가 같은 화면에서 40초쯤 흐릅니다. 몇 번 멈춰 누가 맡을지 묻고, 고른 답은 가족 약속표로 갑니다. 건너뛸 수 있고, 기기에서 움직임 줄이기를 켜 두면 그림이 움직이지 않습니다.</p>
 <p>창을 닫아도 시간은 흐릅니다. 밤 10시부터 아침 7시까지는 부르지 않습니다. 이틀 동안 아무도 돌보지 않으면 임시 보호자에게 갑니다. 기록과 가족 약속표는 이 브라우저에만 남습니다.</p>
 </section>
 <section id="care" aria-labelledby="care-title">
@@ -221,7 +237,8 @@ ${checked ? finding(checked) : ''}
 </section>
 </div>
 </main>
-<script type="module" src="app.js"></script>`,
+${checked ? `<script type="application/json" id="said">${JSON.stringify(Object.fromEntries(choices(checked).map((id) => { const t = topicOf(checked, id); return [id, { n: t.answers, life: t.life, label: t.category ? `${t.category} 추천 답` : `‘${t.question}’ 답`, url: topicUrl(t), week: weekText(checked.week) }]; }))).replace(/</g, '\\u003c')}</script>` : ''}
+<script type="module" src="app.js" onerror="document.getElementById('status').textContent='게임을 불러오지 못했습니다. 연결을 확인하고 새로 고침해 주세요. 아래 돌봄 자료는 그대로 읽을 수 있습니다.'"></script>`,
   });
 }
 
@@ -247,7 +264,7 @@ ${missing.length ? `<p class="missing"><b>확인 못 함: ${missing.join(', ')}.
 <section aria-labelledby="ai"><h2 id="ai">이번 주 AI 답에서는</h2>
 ${problem ? `<p class="notice">${esc(PROBLEM[problem](data))}</p>` : ''}
 ${g ? `<p>${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}의 답 ${t.answers}편 중 ${g.answers}편에 ${esc(g.label)}${calledAs(id, g) && a.ai.category ? ' (가장 많이 나온 품종)' : ''} 이름이 나왔습니다. 품질이나 키우기 쉬운 정도의 순위가 아닙니다.</p>
-${credit(data, `카테고리 ${link(`${GR}/c/${g.category.key}`, g.category.name)}, 이름이 가장 많이 나온 질문 ${link(`${GR}/q/${g.question.slug}`, g.question.text)}`)}` : data ? `<p>${weekText(data.week)} 답에는 ${esc(a.name)} 이야기가 없어 게임에서 고를 수 없습니다. AI가 다시 추천하면 고를 수 있게 됩니다.</p>${credit(data, data.topics.map((x) => link(topicUrl(x), x.category ?? x.question)).join(', '))}` : ''}
+${credit(data, `카테고리 ${link(`${GR}/c/${g.category.key}`, g.category.name)}, 이름이 가장 많이 나온 질문 ${link(`${GR}/q/${g.question.slug}`, g.question.text)}${nameUrl(g) ? `, 이름 ${link(nameUrl(g), g.label)}` : ''}`)}` : data ? `<p>${weekText(data.week)} 답에는 ${esc(a.name)} 이야기가 없어 게임에서 고를 수 없습니다. AI가 다시 추천하면 고를 수 있게 됩니다.</p>${credit(data, data.topics.map((x) => link(topicUrl(x), x.category ?? x.question)).join(', '))}` : ''}
 ${checked?.animals[id] ? said(checked, id).replace(' hidden', '') : ''}
 </section>
 <nav aria-label="다른 동물"><h2>다른 동물</h2><ul class="links">${Object.keys(ANIMALS).filter((x) => x !== id).map((x) => `<li>${link(`../${x}/`, ANIMALS[x].name)}</li>`).join('')}</ul></nav>
