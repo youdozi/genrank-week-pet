@@ -66,6 +66,7 @@ main { max-width: 1060px; margin: 0 auto; padding: 16px 16px 56px; }
 table { width: 100%; margin-top: 14px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 8px 6px 8px 0; border-bottom: 1px solid #b9b9ae; text-align: left; vertical-align: top; font-size: .95rem; }
 thead th { border-bottom: 2px solid var(--ink); font-size: .84rem; }
+@media (max-width: 389px) { thead th { overflow-wrap: normal; } } /* 머리글이 낱말 가운데서 끊기지 않게 */
 .finding td:not(:last-child), td span { white-space: nowrap; }
 .care th { width: 6.2em; } .src { list-style: none; margin-top: 3px; font-size: .82rem; }
 .how dl { display: grid; grid-template-columns: 4.4em 1fr; gap: 4px 10px; } .how dt { font-weight: 700; } .how dl + p { margin-top: 12px; }

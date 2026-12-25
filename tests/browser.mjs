@@ -135,9 +135,10 @@ const checks = {
     const sum = (i) => rows.reduce((n, r) => n + r[i], 0); assert.ok(top.includes(`답 ${sum(0)}편`) && top.includes(`답은 ${sum(1)}편`), top); assert.match(top, /출처: GenRank\.com, 20\d\d년/);
     await p.locator('.finding').screenshot({ path: shots + 'phone-8-finding.png' }); return `${sum(0)}편 중 ${sum(1)}편`;
   },
-  async '320, 390, 768, 1280 폭에서 옆으로 넘치지 않는다'() {
+  async '320, 360, 390, 768, 1280 폭에서 옆으로 넘치거나 표 머리글이 끊기지 않는다'() {
     const p = await open(DESK), over = [];
-    for (const base of [FAKE, REAL]) for (const path of ['', 'hamster/', 'gecko/', 'cockatiel/']) for (const width of [320, 390, 768, 1280]) { await p.setViewportSize({ width, height: 800 }); await p.goto(base + path); const n = await wide(p); if (n > 0) over.push(`${path}@${width}:${n}`); }
+    for (const base of [FAKE, REAL]) for (const path of ['', 'hamster/', 'gecko/', 'cockatiel/']) for (const width of [320, 360, 390, 768, 1280]) { await p.setViewportSize({ width, height: 800 }); await p.goto(base + path); const n = await wide(p); if (n > 0) over.push(`${path}@${width}:${n}`);
+      if (!path) over.push(...await p.locator('.finding thead th').evaluateAll((all, w) => all.filter((th) => { const r = document.createRange(); r.selectNodeContents(th); return new Set([...r.getClientRects()].map((x) => x.top)).size > th.textContent.split(' ').length; }).map((th) => `${th.textContent}@${w}`), width)); }
     assert.deepEqual(over, []);
     const q = await open(PHONE, REAL + 'guppy/'); await q.screenshot({ path: shots + 'phone-6-guppy.png', fullPage: true });
   },
