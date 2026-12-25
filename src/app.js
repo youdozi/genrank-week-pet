@@ -132,7 +132,7 @@ function statusText(view, t) {
     const facts = FIELDS.filter(([k]) => animal[k]?.text), [k, name] = facts[(st.day - 1) % facts.length];
     return `${name}: ${animal[k].text.split('. ')[0]}`;
   }
-  return next ? `다음: ${timeText(next.from, s.tz)} ${animal.does[next.task]}` : '남은 돌봄이 없어요';
+  return next ? `다음: ${timeText(next.from, s.tz)} ${animal.does[next.task]}${animal.groom ? '. 빗질은 언제든 할 수 있어요' : ''}` : '남은 돌봄이 없어요';
 }
 function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
 
@@ -400,7 +400,7 @@ function press(which) {
     else if (act(active, animal.rules, task, t)) { say(line); reaction = { task, until: performance.now() + 2200 }; beep(784, 988, 1319); }
     else {
       const next = state(active, animal.rules, t).list.find((x) => x.task === task && x.status === 'later');
-      const fact = animal[task]?.text;
+      const fact = (task === 'check' && animal.groom?.text) || animal[task]?.text;
       say(next ? `지금은 괜찮아요. 다음은 ${dayOf(next.from, active.tz)} ${timeText(next.from, active.tz)}`
         : animal.rules.some((x) => x.task === task) ? '이번 주에 할 일은 다 했어요'
         : fact ? `${line}. ${fact.split('. ')[0]}` : line, 4200);
@@ -451,8 +451,8 @@ function report({ s, st, animal }) {
     ? `${st.day}일째에 임시 보호자에게 갔어요. 이틀 동안 돌볼 사람이 없었기 때문이고, 동물은 잘 지냅니다. 지금 집에 돌볼 시간이 있는지 알게 된 것도 이번 주의 답입니다.`
     : `7일을 채웠습니다. 돌봄 ${total}번 가운데 ${st.kept.length}번을 지켰습니다.`;
   const counted = TASKS.filter((task) => animal.rules.some((x) => x.task === task));
-  const rest = TASKS.filter((task) => !counted.includes(task)).map((task) => animal.does[task]);
-  $('report-uncounted').textContent = rest.length ? `세지 않은 일: ${rest.join(', ')}. 얼마나 자주 해야 하는지 정한 자료를 찾지 못했습니다.` : '';
+  const rest = TASKS.filter((task) => !counted.includes(task)).map((task) => `${animal.does[task]} ${s.actions.filter((a) => a[1] === task).length}번`);
+  $('report-uncounted').textContent = rest.length ? `세지 않은 일: ${rest.join(', ')}. 얼마나 자주 해야 하는지 정한 자료를 찾지 못해, 한 횟수만 적습니다(한 시간에 한 번까지).` : '';
   document.querySelectorAll('[data-said]').forEach((x) => { x.hidden = x.dataset.said !== s.animal; });
   const rowsFor = counted.map((task) => {
     const all = st.list.filter((x) => x.task === task), kept = all.filter((x) => x.status === 'kept').length, missed = all.filter((x) => x.status === 'missed').length;

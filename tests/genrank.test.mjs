@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { AMOUNT, COST, LIFE, client, loadWeek } from '../genrank.mjs';
+import { AMOUNT, COST, LIFE, client, loadWeek, GROOM } from '../genrank.mjs';
 import { build, choices } from '../build.mjs';
 import { ANIMALS } from '../src/animals.js';
 import { KEY, WEEK, fakeFetch, reply } from './fixture.mjs';
@@ -114,6 +114,26 @@ test('대조를 마친 주: AI마다 센 값과 질문마다 센 값의 합이 �
   const html = await readFile(join(out, 'index.html'), 'utf8');
   for (const m of checked.models) assert.ok(html.includes(m.name));
   assert.match(html, /수명이나 비용을 묻지는 않았습니다\. GenRank\.com이 발표한 결과가 아니라, 이 게임이 답 글에서 센 숫자/); assert.match(html, /어느 AI가 더 나은지 매긴 것이 아닙니다/);
+});
+
+test('대조를 마친 주: 강아지 답 36편 중 34편에 푸들, 털 질문의 답 6편은 모두 푸들과 빗질을 말한다', async (t) => {
+  const checked = JSON.parse(await readFile(new URL('../data/checked.json', import.meta.url), 'utf8')), dogs = checked.topics.find((x) => x.key === 'animals-dogs');
+  // 답 원문을 읽어 확인한 값. 34는 크기를 나눈 이름을 합친 값이라 순위의 이름별 값 24와 다르다
+  assert.deepEqual(dogs.merged, { name: '푸들', answers: 34 }); assert.equal(checked.animals.dog.answers, 24);
+  assert.deepEqual(dogs.hair, { slug: 'dogs-best-general', text: '털 잘 안 빠지는 강아지 품종 추천해 줘', answers: 6, named: 6, groom: 6 });
+  const out = join(await temp(t), 'dist'); await build({ out, data: checked, checked, problem: null, site });
+  const html = await readFile(join(out, 'index.html'), 'utf8'), dog = await readFile(join(out, 'dog/index.html'), 'utf8');
+  assert.match(html, /이 주의 강아지 질문 6개에 AI 6곳이 쓴 답 36편 가운데 <strong>34편<\/strong>에 푸들이 나옵니다[^]*ko-kr\/q\/dogs-best-general[^]*답 6편은 모두 푸들을 꼽았고, 6편 모두 빗질이나 미용이 필요하다고/);
+  assert.match(html, /이름 하나로 센 값이라 서로 다릅니다[^]*늘 푸들을 권한다는 뜻은 아닙니다[^]*모든 개가 그렇지는 않습니다/);
+  assert.match(dog, /빗질<\/th><td>정기적으로 빗겨[^]*얼마나 자주인지는 자료에 없습니다[^]*routine-health-care-of-dogs/); assert.match(dog, /36편 가운데 34편에 푸들이 나옵니다/);
+  // 털 질문이 없는 주나 모두가 그렇게 쓰지 않은 주에는 이 발견이 나오지 않는다
+  const other = structuredClone(checked); other.topics[0].hair.groom = 5; await build({ out, data: other, checked: other, problem: null, site });
+  assert.doesNotMatch(await readFile(join(out, 'index.html'), 'utf8'), /id="hair"|빗질이나 미용이 필요하다고/);
+});
+
+test('빗질과 미용을 말한 답만 세고, 출처 링크의 제목은 세지 않는다', () => {
+  for (const yes of ['자주 빗겨 줘야 합니다', '매일 빗질이 필요', '정기적인 미용이 필수', '주기적인 스트리핑']) assert.match(yes, GROOM);
+  for (const no of ['털이 적게 빠집니다', '산책을 자주 해 주세요']) assert.doesNotMatch(no, GROOM);
 });
 
 test('자료가 없을 때: 순위처럼 보이는 숫자 없이 까닭을 적는다', async (t) => {

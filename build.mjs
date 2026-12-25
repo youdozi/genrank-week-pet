@@ -103,6 +103,7 @@ ${models.map((m) => `<tr><th scope="row">${esc(m.name)}</th><td>${tally(m.answer
 ${topics.map((t) => `<tr><th scope="row">${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}</th><td>${t.answers}</td><td>${t.life}</td><td>${t.amount}</td><td>${real(t) || '확인 못 함'}</td></tr>`).join('\n')}
 </tbody></table>
 <p class="small">“수명이 짧은 편”처럼 햇수가 없는 말은 세지 않았습니다. 금액 없이 돈이 든다고만 한 답은 ${total.cost}편입니다. 실제 수명의 출처는 동물별 돌봄 자료에 있습니다.</p>
+${hairFinding(data)}
 ${topics.every((t) => t.each) ? `<h3>질문 하나씩</h3>
 <table class="each"><thead><tr><th scope="col">AI에게 한 질문</th><th scope="col">답</th><th scope="col">햇수를 적음</th><th scope="col">금액을 적음</th></tr></thead><tbody>
 ${topics.flatMap((t) => t.each).map((q) => `<tr><th scope="row">${link(`${GR}/q/${q.slug}`, q.text)}</th><td>${q.answers}</td><td>${q.life}</td><td>${q.amount}</td></tr>`).join('\n')}
@@ -120,6 +121,17 @@ function tally(all, on, cols) {
 }
 const OURS = 'GenRank.com이 발표한 결과가 아니라, 이 게임이 답 글에서 센 숫자입니다.';
 const NOT_ASKED = '질문은 품종이나 종류를 추천해 달라는 것이었고 수명이나 비용을 묻지는 않았습니다.';
+/** 개 답에서 센 두 번째 발견: 털이 안 빠진다는 답은 모두 빗질을 덧붙였다. 대조한 주에 털 질문이 있을 때만 */
+const hairOf = (data) => data?.topics.find((t) => t.hair && t.hair.answers && t.hair.groom === t.hair.answers && t.hair.named === t.hair.answers);
+const hairLine = (t) => `${link(`${GR}/q/${t.hair.slug}`, `‘${t.hair.text}’`)}의 답 ${t.hair.answers}편은 모두 ${esc(t.merged.name)}을 꼽았고, ${t.hair.groom}편 모두 빗질이나 미용이 필요하다고 적었습니다.`;
+const hairNote = '털이 안 빠진다고 손이 덜 가는 것은 아닙니다.';
+function hairFinding(data) {
+  const t = hairOf(data), g = t && Object.values(data.animals).find((a) => a.topic === t.key);
+  return t ? `<h3 id="hair">털이 안 빠지는 강아지를 물으면</h3>
+<p class="big">이 주의 ${esc(t.category)} 질문 ${t.questions}개에 AI ${data.models.length}곳이 쓴 답 ${t.answers}편 가운데 <strong>${t.merged.answers}편</strong>에 ${esc(t.merged.name)}이 나옵니다. ${hairLine(t)} ${hairNote}</p>
+<p class="small">${t.merged.answers}편은 토이 ${esc(t.merged.name)}, 스탠다드 ${esc(t.merged.name)}처럼 크기를 나눈 이름까지 이 게임이 합쳐 센 값입니다. 동물 목록의 ‘${esc(g.label)}, 답 ${t.answers}편 중 ${g.answers}편’은 GenRank.com이 ‘${esc(g.label)}’ 이름 하나로 센 값이라 서로 다릅니다. 이 주의 질문 ${t.questions}개에서 센 것이고, AI가 늘 ${esc(t.merged.name)}을 권한다는 뜻은 아닙니다.</p>
+<p class="small">빗질 이야기는 답들이 말한 대로 ${esc(t.merged.name)}처럼 털이 계속 자라는 개의 것이고, 모든 개가 그렇지는 않습니다. 그래서 게임의 개 돌봄에 ‘빗질’을 넣었습니다. 얼마나 자주인지 적은 수의 자료는 찾지 못해 때를 알리지 않고, 한 횟수만 통지표에 적습니다. ${link('dog/', '개 돌봄 자료와 출처')}</p>` : '';
+}
 /** 통지표에 넣을 발견. 고른 동물 것만 보인다. */
 const said = (data, id) => { const t = topicOf(data, id); return `<p class="said" data-said="${id}" hidden>${tally(t.answers, t.life, 12)}<span>AI의 ${link(topicUrl(t), t.category ? `${t.category} 추천 답` : `‘${t.question}’ 답`)} ${t.answers}편 가운데 몇 년을 사는지 적은 답은 <b>${t.life}편</b>이었습니다.</span> <small>수명을 묻지는 않은 질문이고, 이 게임이 센 숫자입니다. 출처: ${link(GR, 'GenRank.com')}, ${weekText(data.week)}</small></p>`; };
 
@@ -199,6 +211,7 @@ ${data ? credit(data, '이름이 나온 답이 많은 순서이고, 키우기 �
 <p id="report-years"></p>
 ${checked ? choices(checked).map((id) => said(checked, id)).join('\n') : ''}
 <p id="report-cost"></p>
+${hairOf(checked) ? `<p class="said" data-said="dog" hidden><span>AI의 ${hairLine(hairOf(checked))}</span> <small>${hairNote} 털이 계속 자라는 개의 이야기이고, 이 게임이 센 숫자입니다. 빗질은 위 ‘세지 않은 일’에 한 횟수만 적었습니다. 출처: ${link(GR, 'GenRank.com')}, ${weekText(checked.week)}</small></p>` : ''}
 <h3 id="report-later-title"></h3>
 <dl id="report-later" class="later"></dl>
 <p class="small">멈춘 장면은 게임이 정했습니다. 고른 답은 아래에서 결정을 누르면 가족 약속표에 함께 적힙니다. <button type="button" id="years-again" class="plain"></button></p>
@@ -266,6 +279,7 @@ ${problem ? `<p class="notice">${esc(PROBLEM[problem](data))}</p>` : ''}
 ${g ? `<p>${link(topicUrl(t), t.category ? `${t.category} 질문 ${t.questions}개` : t.question)}의 답 ${t.answers}편 중 ${g.answers}편에 ${esc(g.label)}${calledAs(id, g) && a.ai.category ? ' (가장 많이 나온 품종)' : ''} 이름이 나왔습니다. 품질이나 키우기 쉬운 정도의 순위가 아닙니다.</p>
 ${credit(data, `카테고리 ${link(`${GR}/c/${g.category.key}`, g.category.name)}, 이름이 가장 많이 나온 질문 ${link(`${GR}/q/${g.question.slug}`, g.question.text)}${nameUrl(g) ? `, 이름 ${link(nameUrl(g), g.label)}` : ''}`)}` : data ? `<p>${weekText(data.week)} 답에는 ${esc(a.name)} 이야기가 없어 게임에서 고를 수 없습니다. AI가 다시 추천하면 고를 수 있게 됩니다.</p>${credit(data, data.topics.map((x) => link(topicUrl(x), x.category ?? x.question)).join(', '))}` : ''}
 ${checked?.animals[id] ? said(checked, id).replace(' hidden', '') : ''}
+${id === 'dog' && hairOf(checked) ? `<p class="said"><span>${hairOf(checked).answers}편 가운데 ${hairOf(checked).merged.answers}편에 ${esc(hairOf(checked).merged.name)}이 나옵니다(크기를 나눈 이름까지 이 게임이 합쳐 센 값). ${hairLine(hairOf(checked))}</span> <small>${hairNote} 털이 계속 자라는 개의 이야기이고 모든 개가 그렇지는 않습니다. 빗질을 얼마나 자주 하는지는 위 돌봄 자료에도 없습니다. 출처: ${link(GR, 'GenRank.com')}, ${weekText(checked.week)}</small></p>` : ''}
 </section>
 <nav aria-label="다른 동물"><h2>다른 동물</h2><ul class="links">${Object.keys(ANIMALS).filter((x) => x !== id).map((x) => `<li>${link(`../${x}/`, ANIMALS[x].name)}</li>`).join('')}</ul></nav>
 </div></main>`,

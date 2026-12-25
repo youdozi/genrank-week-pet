@@ -68,6 +68,8 @@ export const LIFE = new RegExp(`(?:수명|(?:살|삽니다|산다|사는)\\()[^\
 export const AMOUNT = /\d\s*[십백천만]*\s*원(?![칙인형점])/;
 /** 금액은 없어도 돈이 든다고 했나 */
 export const COST = /비용|(?:미용|병원|의료|치료|생활|유지|식|사료|수술)비(?![가-힣]*율)|분양가/;
+/** 빗질이나 미용을 말했나 */
+export const GROOM = /빗질|빗겨|빗어|미용|스트리핑/;
 const counts = (list) => {
   const n = (re) => list.filter((x) => re.test(said(x.response_text))).length;
   return { answers: list.length, life: n(LIFE), amount: n(AMOUNT), cost: n(COST) };
@@ -108,6 +110,14 @@ export function summarize(raw) {
         label: hits[0].name, slug: hits[0].slug, topic, answers: named.filter((x) => group(x) === topic).length,
         category: { key: cat.key, name: cat.name }, question: { slug, text: most[0].q.text },
       };
+    }
+    // 개 카테고리만: 가장 많이 부른 이름을 크기 구분까지 합쳐 다시 세고(토이 푸들, 스탠다드 푸들도 푸들), 털 빠짐을 물은 질문의 답이 빗질과 미용을 말했는지 센다.
+    // 순위의 이름별 값(animals.dog.answers)과 세는 법이 다르므로 화면에 그렇게 적는다. 답을 읽어 대조한 주에만 보인다
+    if (ANIMALS.dog.ai.category.test(cat.key) && animals.dog?.topic === cat.key) {
+      const name = animals.dog.label, has = (x) => x.entities.some((e) => e.name.includes(name)), topic = topics.find((t) => t.key === cat.key);
+      const hair = topic.each.find((q) => /털.*(안|덜) ?빠지|털 ?빠짐/.test(q.text)), asked = hair ? responses.filter((x) => x.q.slug === hair.slug) : [];
+      topic.merged = { name, answers: responses.filter(has).length };
+      if (hair) topic.hair = { slug: hair.slug, text: hair.text, answers: asked.length, named: asked.filter(has).length, groom: asked.filter((x) => GROOM.test(said(x.response_text))).length };
     }
     if (!whole) others.push(...ranked.filter((e) => !used.has(e.id)).slice(0, 5).map((e) => e.name));
   }

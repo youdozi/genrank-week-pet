@@ -35,6 +35,7 @@
 | 남은 11년 직전의 AI 답 숫자 | [phone-11-years-card.png](screens/phone-11-years-card.png) |
 | 임시 보호자에게 간 주의 남은 햇수 | [phone-5-foster-years.png](screens/phone-5-foster-years.png) |
 | 수명 자료가 없는 구피의 끝 | [phone-15-guppy-year.png](screens/phone-15-guppy-year.png) |
+| 개의 빗질과 통지표의 AI 답 | [phone-16-brush.png](screens/phone-16-brush.png), [phone-17-brush-report.png](screens/phone-17-brush-report.png) |
 | 질문마다 센 표와 GenRank 링크 | [phone-8-finding.png](screens/phone-8-finding.png) |
 | 데스크톱 첫 화면, 통지표 | [desktop-1-start.png](screens/desktop-1-start.png), [desktop-3-report.png](screens/desktop-3-report.png) |
 

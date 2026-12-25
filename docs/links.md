@@ -12,6 +12,7 @@
 | 질문 하나씩 센 표 (강아지 6개) | [dog-breeds-apartment-living-ko](https://www.genrank.com/ko-kr/q/dog-breeds-apartment-living-ko), [dog-breeds-families-ko](https://www.genrank.com/ko-kr/q/dog-breeds-families-ko), [dog-breeds-easiest-train-ko](https://www.genrank.com/ko-kr/q/dog-breeds-easiest-train-ko), [dogs-best-general](https://www.genrank.com/ko-kr/q/dogs-best-general), [dogs-best-general-2](https://www.genrank.com/ko-kr/q/dogs-best-general-2), [dogs-best-general-3](https://www.genrank.com/ko-kr/q/dogs-best-general-3) | 각 질문의 글 |
 | 질문 하나씩 센 표 (고양이 4개) | [cats-best-general](https://www.genrank.com/ko-kr/q/cats-best-general), [cat-breeds-affectionate-ko](https://www.genrank.com/ko-kr/q/cat-breeds-affectionate-ko), [cat-breeds-families-ko](https://www.genrank.com/ko-kr/q/cat-breeds-families-ko), [cats-best-general-2](https://www.genrank.com/ko-kr/q/cats-best-general-2) | 각 질문의 글 |
 | 동물 페이지의 이름 (푸들, 랙돌, 사랑앵무, 코카틸, 구피) | `/e/이름` 예: [/e/푸들](https://www.genrank.com/ko-kr/e/%ED%91%B8%EB%93%A4) | 그 이름 |
+| 강아지 답 36편 중 푸들 34편, 털 질문의 답 6편 모두 빗질 | [/q/dogs-best-general](https://www.genrank.com/ko-kr/q/dogs-best-general) | 털 잘 안 빠지는 강아지 품종 추천해 줘 |
 | AI마다 센 표: 어떤 AI에게 어떻게 물었는지 | [/methodology#data-collection](https://www.genrank.com/methodology#data-collection) | GenRank.com: 대형 언어 모델에서 엔티티 가시성을 측정하는 방법론 |
 | 출처 표기 | [/ko-kr](https://www.genrank.com/ko-kr) | AI가 추천하는 브랜드 순위 |
 

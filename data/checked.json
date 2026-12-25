@@ -108,7 +108,18 @@
      "amount": 0,
      "cost": 0
     }
-   ]
+   ],
+   "merged": {
+    "name": "푸들",
+    "answers": 34
+   },
+   "hair": {
+    "slug": "dogs-best-general",
+    "text": "털 잘 안 빠지는 강아지 품종 추천해 줘",
+    "answers": 6,
+    "named": 6,
+    "groom": 6
+   }
   },
   {
    "key": "animals-cats",

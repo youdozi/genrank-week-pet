@@ -280,6 +280,21 @@ const checks = {
     for (const x of ['c/animals-dogs', 'q/dog-breeds-easiest-train-ko', `e/${encodeURIComponent('푸들')}`]) assert.ok(dog.includes(G + x), `${x} 없음: ${dog}`);
     return `질문 ${each.length}개, 고를 동물 5종`;
   },
+  async '개를 돌보면 빗질을 겪고, 통지표에 한 횟수와 AI 답 6편의 말이 나온다'() {
+    const p = await open(PHONE, REAL, (x) => x.clock.install({ time: at(0, 8) })); await adopt(p); await p.clock.runFor(5000);
+    assert.match(await status(p), /다음: 오후 1:00 산책과 놀이\. 빗질은 언제든 할 수 있어요/);
+    for (let i = 0; i < 3; i++) await press(p, '고르기'); assert.equal(await p.locator('#picked').textContent(), '빗질과 몸 살피기');
+    await press(p, '하기'); assert.match(await status(p), /빗에 털이 한 움큼 묻어 나왔어요\. 정기적으로 빗겨 빠진 털을 걷어 내고/); await p.screenshot({ path: shots + 'phone-16-brush.png' });
+    for (const h of [10, 12]) { await p.clock.setSystemTime(at(0, h)); await press(p, '하기'); } // 때가 정해지지 않은 일은 한 시간에 한 번까지 적힌다. 밥 준 직후의 첫 빗질은 적히지 않았다
+    await p.clock.setSystemTime(at(2, 13)); await p.reload(); await press(p, '건너뛰기');
+    assert.match(await p.locator('#report-uncounted').textContent(), /세지 않은 일: 빗질과 몸 살피기 2번\. 얼마나 자주 해야 하는지 정한 자료를 찾지 못해/);
+    const box = p.locator('#report [data-said=dog]').nth(1); assert.match(await box.innerText(), /털 잘 안 빠지는 강아지 품종 추천해 줘’의 답 6편은 모두 푸들을 꼽았고, 6편 모두 빗질이나 미용이[^]*털이 계속 자라는 개의 이야기[^]*출처: GenRank\.com, 2026년 12월 20일 주/);
+    assert.equal(await box.locator('a').first().getAttribute('href'), 'https://www.genrank.com/ko-kr/q/dogs-best-general'); await box.screenshot({ path: shots + 'phone-17-brush-report.png' });
+    const found = p.locator('#hair + p'); assert.match(await found.innerText(), /답 36편 가운데 34편에 푸들이 나옵니다/); assert.equal(await found.locator('a').getAttribute('href'), 'https://www.genrank.com/ko-kr/q/dogs-best-general');
+    // 고양이 통지표에는 개의 발견이 나오지 않는다
+    const q = await open(PHONE, REAL, async (x) => { await x.clock.install({ time: at(8, 9) }); await seed(record('cat', at(0, 8)))(x); }); await press(q, '건너뛰기');
+    assert.equal(await q.locator('#report [data-said=dog]:visible').count(), 0); assert.match(await q.locator('#report-uncounted').textContent(), /몸 살피기 0번/);
+  },
   async '폭 320, 360, 390, 430과 데스크톱: 첫 화면, 남은 11년, 약속표를 찍고 단추와 글이 넘치지 않는지 본다'() {
     const out = [];
     for (const [width, height] of [[320, 568], [360, 740], [390, 844], [430, 932], [1280, 860]]) {

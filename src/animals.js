@@ -11,6 +11,7 @@ export const SOURCES = {
   dogLife: ['영국 왕립수의대 등, 개 30,563마리 수명표 (2022)', 'https://doi.org/10.1038/s41598-022-10341-6'],
   catLife: ['영국 왕립수의대 등, 고양이 수명 연구 (2015)', 'https://doi.org/10.1177/1098612X14536176'],
   dogHome: ['머크 수의학 매뉴얼(수의사가 쓴 참고서), 개의 집 마련하기', MERCK + 'dog-owners/selecting-and-providing-a-home-for-a-dog/providing-a-home-for-a-dog'],
+  dogCare: ['머크 수의학 매뉴얼(수의사가 쓴 참고서), 개의 일상 건강 관리', MERCK + 'dog-owners/routine-care-of-dogs/routine-health-care-of-dogs'],
   dogAvs: ['싱가포르 동물수의서비스(AVS), 개 돌보기', AVS + 'dog/'],
   dogLaw: ['찾기쉬운 생활법령정보, 반려견과 외출하기', 'https://www.easylaw.go.kr/CSP/CnpClsMain.laf?csmSeq=1809&ccfNo=2&cciNo=2&cnpClsNo=1'],
   teeth: ['일리노이대 수의대, 이 닦기', 'https://vetmed.illinois.edu/?p=16475'],
@@ -59,11 +60,13 @@ const PARROT = {
 export const ANIMALS = {
   dog: {
     name: '개', ai: { category: /dog/ }, years: [11.2, 11.2], won: 135000,
-    does: { feed: '밥 주기', clean: '치우고 이 닦기', play: '산책과 놀이', check: '몸 살피기' },
-    did: { feed: ['그릇을 끝까지 핥았어요', '꼬리로 바닥을 탁탁 쳐요'], clean: ['치약 맛에 입을 쩝쩝거려요', '오늘은 입을 꽉 다물다 봐줬어요'], play: ['냄새를 실컷 맡고 왔어요', '집에 안 가겠다고 버텼어요', '공을 물고 와서 또 던지래요'], check: ['배를 보여 줬어요'] },
+    does: { feed: '밥 주기', clean: '치우고 이 닦기', play: '산책과 놀이', check: '빗질과 몸 살피기' },
+    did: { feed: ['그릇을 끝까지 핥았어요', '꼬리로 바닥을 탁탁 쳐요'], clean: ['치약 맛에 입을 쩝쩝거려요', '오늘은 입을 꽉 다물다 봐줬어요'], play: ['냄새를 실컷 맡고 왔어요', '집에 안 가겠다고 버텼어요', '공을 물고 와서 또 던지래요'], check: ['빗에 털이 한 움큼 묻어 나왔어요', '엉킨 털을 푸는 동안 배를 보여 줬어요'] },
     life: f('평균 11.2년 (영국 조사). 품종에 따라 4.5년에서 12.7년까지 다릅니다', 'dogLife'),
     feed: f('다 자란 개는 하루 1~2번. 큰 개는 적어도 2번으로 나눠 줍니다', 'dogHome'),
     clean: f('이는 매일 닦는 것이 가장 좋습니다. 산책 때 나온 똥은 그 자리에서 바로 치웁니다 (동물보호법)', 'teeth', 'dogLaw'),
+    // 빗질은 자료에 횟수가 없어 일정(rules)에 넣지 않았다. 게임에서는 언제든 할 수 있고 세지 않는다
+    groom: f('정기적으로 빗겨 빠진 털을 걷어 내고 엉키지 않게 합니다. 털이 굵거나 긴 개는 특히 중요합니다. 얼마나 자주인지는 자료에 없습니다', 'dogCare'),
     play: f('매일 몸을 움직여야 합니다. 필요한 양은 나이와 품종마다 다릅니다', 'dogAvs'),
     temp: f('몇 도까지 괜찮다는 기준은 없습니다. 24도에서도 더위를 먹을 수 있습니다', 'dogHeat'),
     check: f('토하거나 설사하거나, 먹는 양이 달라지거나, 기운이 없으면 바로 동물병원에 갑니다', 'dogAvs'),
@@ -154,4 +157,4 @@ export const ANIMALS = {
     ask: '살아 있는 벌레를 집에 두고 만질 수 있나요?',
   },
 };
-export const FIELDS = [['life', '수명'], ['feed', '먹이'], ['clean', '청소'], ['play', '놀이'], ['check', '건강 살피기'], ['temp', '온도'], ['cost', '한 달 비용']];
+export const FIELDS = [['life', '수명'], ['feed', '먹이'], ['clean', '청소'], ['groom', '빗질'], ['play', '놀이'], ['check', '건강 살피기'], ['temp', '온도'], ['cost', '한 달 비용']];
