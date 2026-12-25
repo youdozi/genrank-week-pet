@@ -116,12 +116,16 @@ const checks = {
     assert.ok((await box.boundingBox()).y < 100); assert.ok(await p.locator('.intro').isHidden());
     assert.deepEqual(JSON.parse(await stored(p)).actions, JSON.parse(raw).actions);
     await p.screenshot({ path: shots + 'phone-9-today.png' });
-    const { y, height } = await p.locator('[data-press=do]').boundingBox(); assert.ok(y + height < 844, '하기 단추가 첫 화면 밖');
+    // 할 일이 가장 많은 때에도 달력 단추와 하기 단추가 한 화면에 있고, 달력을 누른 뒤에도 그대로다
+    const calendar = p.locator('#today #calendar'), fits = async (tall) => { const c = await calendar.boundingBox(), d = await p.locator('[data-press=do]').boundingBox(); assert.ok(c.y >= 0 && c.height >= 44 && d.y + d.height <= tall, `높이 ${tall}: 달력 ${c.y}, 하기 ${d.y + d.height}`); };
+    for (const [width, height] of [[360, 740], [390, 844]]) { await p.setViewportSize({ width, height }); await fits(height); await calendar.click(); assert.match(await p.locator('#calendar-note').innerText(), /받은 파일을 열어/); await fits(height); }
+    assert.match(await p.locator('#away').innerText(), /지나갔어요/);
     for (let i = 0; i < 3; i++) { await press(p, '하기'); await p.clock.runFor(3000); }
+    assert.doesNotMatch(await p.locator('#away').innerText(), /지금/); // 마친 일이 할 일로 남지 않는다
     assert.match(await box.innerText(), /다음 돌봄[^]*내일 오전 7:00[^]*밥 주기/);
-    const [file] = await Promise.all([p.waitForEvent('download'), p.locator('#calendar').click()]);
+    const [file] = await Promise.all([p.waitForEvent('download'), calendar.click()]);
     const text = await readFile(await file.path(), 'utf8'); assert.equal(file.suggestedFilename(), '고양이 돌봄 알림.ics');
-    assert.equal(text.match(/BEGIN:VEVENT/g).length, Number((await p.locator('#calendar').textContent()).match(/\d+/)[0])); assert.match(text, /DTSTART:20261227T220000Z/);
+    assert.equal(text.match(/BEGIN:VEVENT/g).length, Number((await calendar.textContent()).match(/\d+/)[0])); assert.match(text, /DTSTART:20261227T220000Z/);
     await p.locator('#quick').click(); assert.ok(await box.isHidden()); // 빨리 보기에서는 진짜 기록을 섞어 보이지 않는다
   },
   async '통지표에서 답하고 정하면 가족 약속표가 남고, 결정마다 이어진다'() {

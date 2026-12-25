@@ -1,4 +1,4 @@
-// 공개 주소를 크롬으로 찍어 .cache/demo/demo-2.mp4를 만든다(약 5분, macOS와 Swift 필요).
+// 공개 주소를 크롬으로 찍어 .cache/demo/demo-3.mp4를 만든다(약 5분, macOS와 Swift 필요).
 // PLAYWRIGHT=/경로/playwright-core node demo/film.mjs [keep]
 // keep은 찍은 화면을 .cache/demo/raw에 남긴다. 남아 있으면 다시 찍지 않고 자막만 새로 입힌다.
 import assert from 'node:assert/strict';
@@ -82,7 +82,7 @@ async function film() {
   await tap(p.locator('#sound')); await scroll(''); await wait(1);
   await scene('today', async () => {
     await wait(2.6); await press('do'); await wait(1.4); await press('do'); await wait(1.4);
-    await scroll('.device', -10); await wait(0.8); await Promise.all([p.waitForEvent('download'), tap(p.locator('#calendar'))]); await wait(2.4);
+    await wait(0.8); await Promise.all([p.waitForEvent('download'), tap(p.locator('#calendar'))]); await wait(2.4);
   });
   // 이 창의 시계는 옮겨 놓았으므로 소리가 난 때를 진짜 시각으로 되돌린다
   const ahead = await p.evaluate(() => Date.now()) / 1000 - Date.now() / 1000, notes = (await p.evaluate(() => window.notes)).map(([t, ...rest]) => [t - ahead, ...rest]);
@@ -156,9 +156,9 @@ try {
     scenes.push({ bg, from, to, speed }); start += (to - from) / speed;
   }
   await sound(page, heard, start);
-  await writeFile(RAW + 'plan.json', JSON.stringify({ out: RAW + 'demo.mp4', frame: DIR + 'demo-2-', wav: RAW + 'sound.wav', ...PHONE, scenes, frames }));
+  await writeFile(RAW + 'plan.json', JSON.stringify({ out: RAW + 'demo.mp4', frame: DIR + 'demo-3-', wav: RAW + 'sound.wav', ...PHONE, scenes, frames }));
   execFileSync('swiftc', ['-O', new URL('mp4.swift', import.meta.url).pathname, '-o', RAW + 'mp4'], { stdio: 'inherit' });
   execFileSync(RAW + 'mp4', [RAW + 'plan.json'], { stdio: 'inherit' });
-  await rename(RAW + 'demo.mp4', DIR + 'demo-2.mp4');
+  await rename(RAW + 'demo.mp4', DIR + 'demo-3.mp4');
   if (process.argv[2] !== 'keep') await rm(RAW, { recursive: true });
 } finally { await browser.close(); }

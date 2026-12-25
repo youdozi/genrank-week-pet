@@ -178,7 +178,7 @@ function today(view, t) {
   const on = !!view && !quick;
   document.body.toggleAttribute('data-going', on);
   $('today').hidden = !on;
-  if (!on) { $('calendar').hidden = true; $('calendar-note').textContent = shownToday = ''; return; }
+  if (!on) { shownToday = ''; return; }
   const { s, st, animal } = view, z = s.tz, live = st.phase === 'live';
   const list = live ? st.list.filter((x) => dayNo(x.from, z) === dayNo(t, z)) : [];
   const next = live && st.list.find((x) => x.status === 'later'), left = live ? careEvents(s, animal, t).length : 0;
@@ -187,25 +187,25 @@ function today(view, t) {
   shownToday = key;
   const day = (x) => ['오늘', '내일'][dayNo(x, z) - dayNo(t, z)] ?? dayOf(x, z), names = (a) => a.map((x) => animal.does[x.task]).join(', ');
   $('today-title').textContent = live ? `${animal.name}, ${st.day}일째` : st.phase === 'done' ? `${animal.name}, 7일을 채웠어요` : `${animal.name}, 임시 보호자에게 갔어요`;
+  const head = (label) => { const x = el('small', label); x.append(el('span', `통지표 ${dayOf(st.end, z)} ${timeText(st.end, z)}`)); return x; };
   $('today-now').replaceChildren(...(!live ? [el('a', '통지표 보고 함께 정하기', { href: '#report', className: 'go' })]
-    : st.due.length ? [el('small', '지금 할 일'), ...st.due.map((x, i) => el('b', animal.does[x.task] + (i < st.due.length - 1 ? ',' : ''))), el('span', `${timeText(Math.min(...st.due.map((x) => x.to)), z)}까지`)]
-    : next ? [el('small', '다음 돌봄'), el('b', `${day(next.from)} ${timeText(next.from, z)}`), el('span', names(st.list.filter((x) => x.from === next.from)))] : [el('b', '남은 돌봄이 없어요')]));
+    : st.due.length ? [head('지금 할 일'), ...st.due.map((x, i) => el('b', animal.does[x.task] + (i < st.due.length - 1 ? ',' : ''))), el('span', `${timeText(Math.min(...st.due.map((x) => x.to)), z)}까지`)]
+    : next ? [head('다음 돌봄'), el('b', `${day(next.from)} ${timeText(next.from, z)}`), el('span', names(st.list.filter((x) => x.from === next.from)))] : [head(''), el('b', '남은 돌봄이 없어요')]));
   const word = { kept: '했어요', missed: '지나갔어요', due: '지금' };
   $('today-list').replaceChildren(...list.map((x) => {
     const li = el('li', '', { className: x.status });
     li.append(el('b', animal.does[x.task]), el('span', `${timeText(x.from, z)}~${timeText(x.to, z)}`.replaceAll(':00', '시')), el('em', word[x.status] ?? '이따가'));
     return li;
   }));
-  $('today-end').textContent = live ? `통지표 ${dayOf(st.end, z)} ${timeText(st.end, z)}` : '';
-  $('calendar').hidden = !left; $('calendar').textContent = `남은 돌봄 알림 ${left}개를 달력에 넣기`;
-  if (!left) $('calendar-note').textContent = '';
+  $('calendar').hidden = !left; $('calendar').textContent = `알림 ${left}개 달력에 넣기`;
+  $('calendar-note').textContent = ''; // 돌보거나 다음 때가 되면 안내를 거둔다
 }
 /** 달력 파일을 이 브라우저에서 만들어 내려받는다. */
 function saveCalendar(name, events, note) {
   const href = URL.createObjectURL(new Blob([ics(events, Date.now(), location.origin + location.pathname)], { type: 'text/calendar;charset=utf-8' }));
   el('a', '', { href, download: `${name}.ics` }).click();
   setTimeout(() => URL.revokeObjectURL(href), 6e4);
-  note.textContent = '받은 파일을 열어 달력에 추가하세요. 게임에서 먼저 돌봤거나 처음부터 다시 해도 달력의 알림은 그대로 남습니다.';
+  note.textContent = '받은 파일을 열어 달력에 추가하세요. 게임에서 먼저 돌봐도 알림은 남습니다.';
 }
 $('calendar').onclick = () => { const s = save, animal = ANIMALS[s.animal]; saveCalendar(`${animal.name} 돌봄 알림`, careEvents(s, animal, now()), $('calendar-note')); };
 
@@ -265,9 +265,8 @@ function away() {
     const hours = Math.floor((Math.min(t, st.end) - from) / HOUR);
     const gone = st.missed.filter((x) => x.to > from);
     const lines = gone.map((x) => `${dayOf(x.from, save.tz)} ${timeText(x.from, save.tz)}부터 ${timeText(x.to, save.tz)}까지, ${animal.does[x.task]}: 지나갔어요`);
-    if (st.due.length) lines.push(`지금 할 수 있어요: ${st.due.map((x) => animal.does[x.task]).join(', ')}`);
     $('away-title').textContent = `창을 닫은 ${hours >= 24 ? `${Math.floor(hours / 24)}일 ${hours % 24}시간` : `${hours}시간`} 동안`;
-    $('away-list').replaceChildren(...(lines.length ? lines : ['지나간 돌봄이 없어요. 편히 쉬고 있었어요.']).map((x) => Object.assign(document.createElement('li'), { textContent: x })));
+    $('away-list').replaceChildren(...(lines.length ? lines : ['지나간 돌봄이 없어요.']).map((x) => Object.assign(document.createElement('li'), { textContent: x })));
     $('away').hidden = false;
   }
   save.seen = Math.max(save.seen, t); write();

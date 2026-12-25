@@ -134,7 +134,8 @@ ${checked ? `<a class="count" href="#finding">${tally(checked.total.answers, che
 <main>
 <div class="toy">
 <section id="today" class="today" aria-labelledby="today-title" hidden>
-<div class="line"><h2 id="today-title"></h2><span id="today-end"></span></div>
+<div class="line"><h2 id="today-title"></h2><button type="button" id="calendar" hidden></button></div>
+<p id="calendar-note" class="small" role="status"></p>
 <p id="today-now"></p>
 <ul id="today-list"></ul>
 </section>
@@ -161,8 +162,6 @@ ${checked ? `<a class="count" href="#finding">${tally(checked.total.answers, che
 <button type="button" id="sound" aria-pressed="false">소리 켜기</button>
 <button type="button" id="reset" hidden>처음부터</button>
 </div>
-<button type="button" id="calendar" hidden></button>
-<p id="calendar-note" class="small" role="status"></p>
 <p id="notice" class="notice" role="alert" hidden></p>
 <section id="away" class="away" aria-labelledby="away-title" hidden><h2 id="away-title"></h2><ul id="away-list"></ul></section>
 <section id="names" aria-labelledby="names-title">
